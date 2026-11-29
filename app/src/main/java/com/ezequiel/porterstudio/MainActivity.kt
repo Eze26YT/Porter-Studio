@@ -89,7 +89,11 @@ class MainActivity : Activity() {
     }
 
     private fun selectArchive() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
         startActivityForResult(intent, REQUEST_ARCHIVE)
     }
 
@@ -116,15 +120,35 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_ARCHIVE && resultCode == RESULT_OK) {
-            data?.data?.let { archiveUri = it; archiveName = queryName(it); val folder = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); startActivityForResult(folder, REQUEST_OUTPUT) }
+            data?.data?.let { uri ->
+                archiveUri = uri
+                archiveName = queryName(uri)
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+                val folder = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(folder, REQUEST_OUTPUT)
+            }
         } else if (requestCode == REQUEST_OUTPUT && resultCode == RESULT_OK) {
             val tree = data?.data
             val source = archiveUri
             if (tree != null && source != null) {
                 try { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) { }
-                report.text = "EXTRAYENDO ZIP…"
-                try { report.text = ZipExtractor.extract(source, tree, contentResolver) }
-                catch (e: Exception) { report.text = "EXTRACCIÓN FALLIDA\n\n" + (e.message ?: "Error desconocido") }
+                try { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) { }
+                extractButton.isEnabled = false
+                report.text = "EXTRAYENDO ARCHIVO…\\n\\nFormato: $archiveName\\nLa extracción se ejecuta en segundo plano. No cierres Porter Studio."
+                Thread {
+                    try {
+                        val result = ArchiveExtractor.extract(source, archiveName, tree, contentResolver)
+                        runOnUiThread { report.text = result; extractButton.isEnabled = true }
+                    } catch (e: Exception) {
+                        val message = when (e) {
+                            is java.io.FileNotFoundException, is SecurityException -> "Android no puede acceder al archivo seleccionado. Volvé a seleccionarlo desde el selector de archivos, preferentemente en Descargas, y concedé acceso."
+                            else -> e.message ?: "Error desconocido durante la extracción."
+                        }
+                        runOnUiThread { report.text = "EXTRACCIÓN FALLIDA\\n\\n$message\\n\\nArchivo: $archiveName"; extractButton.isEnabled = true }
+                    }
+                }.start()
             }
         } else if (requestCode == REQUEST_ELF && resultCode == RESULT_OK) {
             data?.data?.let { uri ->
