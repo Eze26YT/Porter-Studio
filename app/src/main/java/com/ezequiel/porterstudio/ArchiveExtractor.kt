@@ -46,7 +46,7 @@ object ArchiveExtractor {
     val outName = fileName.dropLast(3).ifBlank { "decompressed_file" }
     val target = DocumentsContract.createDocument(resolver, root, "application/octet-stream", outName) ?: error("No se pudo crear $outName")
     XZInputStream(BufferedInputStream(input)).use { xz -> resolver.openOutputStream(target, "w")?.use { out ->
-     val buffer = ByteArray(32768); while (true { val n = xz.read(buffer); if (n < 0) break; if (n == 0) continue; out.write(buffer, 0, n); totalBytes += n }
+     val buffer = ByteArray(32768); while (true) { val n = xz.read(buffer); if (n < 0) break; if (n == 0) continue; out.write(buffer, 0, n); totalBytes += n }
     } ?: error("No se pudo guardar el archivo descomprimido.") }
     count = 1
    }
