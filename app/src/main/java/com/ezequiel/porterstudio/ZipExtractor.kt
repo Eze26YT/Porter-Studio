@@ -17,7 +17,7 @@ object ZipExtractor {
         ZipInputStream(BufferedInputStream(input)).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
-                val safeName = entry.name.replace('\\\\', '/')
+                val safeName = entry.name.replace(92.toChar(), '/')
                 require(!safeName.startsWith("/") && safeName.split('/').none { it == ".." }) { "Ruta insegura dentro del ZIP: ${entry.name}" }
                 val parts = safeName.split('/').filter { it.isNotBlank() }
                 if (parts.isNotEmpty()) {
