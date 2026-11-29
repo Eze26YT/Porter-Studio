@@ -47,7 +47,8 @@ internal object IsoInspector {
         scanXdvDirectory(channel, base, rootSector, rootSize, "", 0, entries, mutableSetOf())
         val candidates = entries.filter { isInterestingExecutable(it.name) }
         val xex = entries.filter { it.name.endsWith(".xex", true) }
-        val defaultXex = entries.any { it.name.equals("default.xex", true) }
+        val mainXex = entries.firstOrNull { it.name.equals("default.xex", true) && !it.directory }
+        val defaultXex = mainXex != null
         return buildString {
             appendLine("ISO INSPECTOR")
             appendLine("━━━━━━━━━━━━━━━━━━━━")
@@ -72,6 +73,10 @@ internal object IsoInspector {
                 else -> appendLine("XDVDFS fue reconocido y se leyó su árbol, pero no apareció ningún XEX.")
             }
             appendLine("No es un ejecutable Windows ni Android. No se extrajeron archivos ni se descifró contenido.")
+            if (mainXex != null && mainXex.size >= 24) {
+                appendLine()
+                append(XexInspector.inspectAt(channel, base + mainXex.extent * SECTOR, mainXex.size))
+            }
         }
     }
 
