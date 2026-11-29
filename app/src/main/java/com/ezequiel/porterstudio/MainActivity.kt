@@ -1,0 +1,296 @@
+package com.ezequiel.porterstudio
+
+import android.app.Activity
+import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.graphics.Typeface
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.io.InputStream
+import java.util.Locale
+
+class MainActivity : Activity() {
+    private lateinit var report: TextView
+    private lateinit var chooseButton: Button
+    private val accent = 0xFF55D6BE.toInt()
+    private val background = 0xFF101820.toInt()
+    private val panel = 0xFF1B2935.toInt()
+    private val muted = 0xFFB7C7D3.toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        buildScreen()
+    }
+
+    private fun buildScreen() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(background)
+            setPadding(dp(22), dp(28), dp(22), dp(22))
+        }
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val brand = TextView(this).apply {
+            text = "PORTER STUDIO"
+            textSize = 27f
+            setTextColor(-1)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val subtitle = TextView(this).apply {
+            text = "PC TO ANDROID INTELLIGENT PORTING SUITE"
+            textSize = 11f
+            setTextColor(accent)
+            letterSpacing = 0.08f
+            setPadding(0, dp(5), 0, dp(22))
+        }
+        chooseButton = Button(this).apply {
+            text = "SELECCIONAR ARCHIVO"
+            setOnClickListener { openFilePicker() }
+        }
+        report = TextView(this).apply {
+            text = "LISTO PARA ANALIZAR\n\nSeleccioná un archivo de tu teléfono. PORTER STUDIO examinará su formato, arquitectura y posibles rutas de adaptación a Android.\n\nTodavía no convierte automáticamente programas: primero identifica qué necesita cada proyecto."
+            textSize = 15f
+            setTextColor(-1)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            setBackgroundColor(panel)
+            setTextIsSelectable(true)
+        }
+        val footer = TextView(this).apply {
+            text = "VERSIÓN 0.1.0  •  ANALIZADOR LOCAL"
+            textSize = 11f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(20), 0, dp(8))
+        }
+        content.addView(brand)
+        content.addView(subtitle)
+        content.addView(chooseButton, LinearLayout.LayoutParams(-1, dp(54)))
+        content.addView(report, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        content.addView(footer)
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+    }
+
+    private fun openFilePicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, REQUEST_FILE)
+    }
+
+    @Deprecated("Using the platform result callback for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_FILE && resultCode == RESULT_OK) {
+            data?.data?.let { uri ->
+                try {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: Exception) { }
+                analyze(uri)
+            }
+        }
+    }
+
+    private fun analyze(uri: Uri) {
+        chooseButton.isEnabled = false
+        report.text = "ANALIZANDO ARCHIVO…"
+        try {
+            val name = queryName(uri)
+            val size = querySize(uri)
+            val bytes = contentResolver.openInputStream(uri)?.use { readHeader(it, 65536) }
+                ?: throw IllegalStateException("Android no permitió leer el archivo.")
+            val result = FileAnalyzer.inspect(name, bytes)
+            report.text = buildString {
+                appendLine("INFORME DE ANÁLISIS")
+                appendLine("━━━━━━━━━━━━━━━━━━━━")
+                appendLine("Archivo: " + name)
+                appendLine("Tamaño: " + formatSize(size))
+                appendLine()
+                appendLine("FORMATO DETECTADO")
+                appendLine(result.format)
+                appendLine("Arquitectura: " + result.architecture)
+                appendLine("Confianza: " + result.confidence)
+                appendLine()
+                appendLine("DIAGNÓSTICO")
+                appendLine(result.diagnosis)
+                appendLine()
+                appendLine("RUTA RECOMENDADA")
+                appendLine(result.route)
+                appendLine()
+                appendLine("REQUISITOS / LIMITACIONES")
+                appendLine(result.notes)
+                appendLine()
+                appendLine("Evaluación inicial basada en el encabezado y nombre del archivo. No garantiza que el programa pueda portearse.")
+            }
+        } catch (e: Exception) {
+            report.text = "NO SE PUDO ANALIZAR\n\n" + (e.message ?: "Error de lectura desconocido.") +
+                "\n\nProbá seleccionar el archivo desde el almacenamiento del dispositivo."
+        } finally {
+            chooseButton.isEnabled = true
+        }
+    }
+
+    private fun queryName(uri: Uri): String {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) return c.getString(0) ?: "archivo"
+        }
+        return uri.lastPathSegment?.substringAfterLast('/') ?: "archivo"
+    }
+
+    private fun querySize(uri: Uri): Long {
+        contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) return c.getLong(0)
+        }
+        return -1L
+    }
+
+    private fun readHeader(input: InputStream, limit: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (out.size() < limit) {
+            val count = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
+            if (count <= 0) break
+            out.write(buffer, 0, count)
+        }
+        return out.toByteArray()
+    }
+
+    private fun formatSize(bytes: Long): String {
+        if (bytes < 0) return "No disponible"
+        if (bytes < 1024) return "$bytes bytes"
+        if (bytes < 1024 * 1024) return String.format(Locale.US, "%.2f KB", bytes / 1024.0)
+        return String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object { private const val REQUEST_FILE = 4102 }
+}
+
+private data class AnalysisResult(
+    val format: String,
+    val architecture: String,
+    val confidence: String,
+    val diagnosis: String,
+    val route: String,
+    val notes: String
+)
+
+private object FileAnalyzer {
+    fun inspect(fileName: String, b: ByteArray): AnalysisResult {
+        val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        fun u(i: Int) = if (i in b.indices) b[i].toInt() and 0xFF else 0
+        fun ascii(offset: Int, value: String): Boolean =
+            offset >= 0 && offset + value.length <= b.size &&
+                value.indices.all { u(offset + it) == value[it].code }
+
+        if (ascii(0, "MZ")) {
+            val peOffset = if (b.size >= 0x40) u(0x3C) or (u(0x3D) shl 8) or (u(0x3E) shl 16) or (u(0x3F) shl 24) else -1
+            if (peOffset >= 0 && peOffset + 6 <= b.size && ascii(peOffset, "PE\u0000\u0000")) {
+                val machine = u(peOffset + 4) or (u(peOffset + 5) shl 8)
+                val arch = when (machine) {
+                    0x014c -> "x86 (32 bits)"
+                    0x8664 -> "x86-64 (64 bits)"
+                    0x01c0, 0x01c4 -> "ARM (32 bits)"
+                    0xAA64 -> "ARM64"
+                    else -> "Desconocida (PE machine 0x" + machine.toString(16) + ")"
+                }
+                val dll = ext == "dll"
+                return AnalysisResult(if (dll) "Biblioteca Windows PE (DLL)" else "Ejecutable Windows PE", arch, "Alta: encabezado PE válido",
+                    "El archivo usa el formato ejecutable de Windows. Android no ejecuta PE de forma nativa.",
+                    if (dll) "Identificar dependencias y buscar equivalentes Android/NDK; una DLL no se transforma directamente en una biblioteca .so."
+                    else "Si existe código fuente, recompilar y adaptar APIs. Sin código fuente, estudiar una capa de compatibilidad como Wine/Box64 según arquitectura.",
+                    "Las APIs Win32, DirectX, .NET y dependencias externas pueden requerir sustituciones. La arquitectura x86/x64 no coincide necesariamente con el procesador ARM del teléfono.")
+            }
+            return AnalysisResult("Ejecutable DOS/Windows (cabecera MZ)", "No determinada", "Media",
+                "Se encontró una cabecera MZ, pero no se pudo validar el encabezado PE dentro de los primeros bytes.",
+                "Analizar el formato completo y sus dependencias antes de elegir entre recompilación o compatibilidad.",
+                "Puede ser un ejecutable DOS, un archivo truncado o un formato empaquetado.")
+        }
+
+        if (u(0) == 0x7F && ascii(1, "ELF")) {
+            val bits = when (u(4)) { 1 -> "32 bits"; 2 -> "64 bits"; else -> "clase desconocida" }
+            val machine = u(18) or (u(19) shl 8)
+            val arch = when (machine) {
+                3 -> "x86 (" + bits + ")"
+                40 -> "ARM (" + bits + ")"
+                62 -> "x86-64 (" + bits + ")"
+                183 -> "ARM64 (" + bits + ")"
+                8 -> "MIPS (" + bits + ")"
+                else -> "ELF machine " + machine + " (" + bits + ")"
+            }
+            return AnalysisResult("Ejecutable o biblioteca ELF", arch, "Alta: cabecera ELF válida",
+                "ELF es un formato habitual en Linux y sistemas Unix. No implica compatibilidad Android automática.",
+                "Comprobar ABI, libc y dependencias. Si es código propio, recompilar con Android NDK para la ABI compatible.",
+                "Los binarios Linux suelen depender de glibc u otras bibliotecas que no están disponibles igual en Android (Bionic).")
+        }
+
+        if (ascii(0, "FWS") || ascii(0, "CWS") || ascii(0, "ZWS")) {
+            val compression = when (u(0).toChar()) { 'F' -> "sin compresión"; 'C' -> "zlib"; else -> "LZMA" }
+            return AnalysisResult("Adobe Flash SWF (" + compression + ")", "Bytecode ActionScript; no aplica CPU nativa", "Alta: firma SWF",
+                "Se detectó un archivo Flash. La compatibilidad depende de la versión de ActionScript y de las funciones usadas.",
+                "Probar con Ruffle. Si hay incompatibilidades, revisar ActionScript, contenido externo, publicidad y llamadas del navegador.",
+                "Ruffle no garantiza compatibilidad total con todos los juegos, especialmente algunos proyectos AS3 o que dependan de servidores externos.")
+        }
+
+        if (ascii(0x8001, "CD001")) return AnalysisResult("Imagen de disco ISO 9660", "Depende del contenido", "Alta: firma ISO 9660",
+            "Es una imagen de disco, no una aplicación Android instalable.",
+            "Montar o extraer el contenido, identificar el ejecutable principal y sus recursos; después analizar cada componente.",
+            "La ISO por sí sola no revela si el programa puede ejecutarse en Android.")
+
+        if (ascii(0, "PK\u0003\u0004")) {
+            val type = when (ext) {
+                "apk" -> "Paquete Android APK (contenedor ZIP)"
+                "jar" -> "Archivo Java JAR"
+                else -> "Archivo ZIP / contenedor comprimido"
+            }
+            return AnalysisResult(type, "Depende del contenido", "Alta: firma ZIP",
+                "El archivo es un contenedor ZIP. La extensión orienta, pero no demuestra que su contenido sea compatible.",
+                when (ext) {
+                    "apk" -> "Verificar manifiesto, SDK, ABI y firma; instalar solo si procede de una fuente confiable."
+                    "jar" -> "Inspeccionar versión de Java y dependencias; Android no ejecuta cualquier JAR de escritorio directamente."
+                    else -> "Extraer el contenido y analizar el ejecutable, bibliotecas y recursos internos."
+                },
+                "Este analizador reconoce la firma del contenedor, pero todavía no inspecciona todos los archivos internos.")
+        }
+
+        if (ascii(0, "Rar!\u001A\u0007")) return archive("Archivo RAR", "Extraer y analizar su contenido.")
+        if (u(0) == 0x37 && u(1) == 0x7A && u(2) == 0xBC && u(3) == 0xAF)
+            return archive("Archivo 7Z", "Extraer y analizar su contenido.")
+        if (ascii(0, "MSCF")) return archive("Archivo CAB de Windows", "Extraer y analizar sus componentes.")
+        if (b.size > 132 && ascii(128, "DICM")) return unknown("Archivo con firma DICOM", "Identificar qué aplicación utiliza este formato.")
+        if (ascii(0, "SQLite format 3")) return unknown("Base de datos SQLite", "Identificar qué aplicación utiliza esta base de datos.")
+        if (ascii(0, "dex\n")) return AnalysisResult("Bytecode Android DEX", "Bytecode Dalvik/ART", "Alta: firma DEX",
+            "Se detectó bytecode usado por aplicaciones Android.",
+            "Analizar el APK contenedor, manifiesto, permisos y bibliotecas nativas asociadas.",
+            "Un DEX aislado no suele ser suficiente para instalar una aplicación.")
+
+        return AnalysisResult(
+            when (ext) {
+                "bin" -> "Archivo BIN (formato ambiguo)"
+                "exe" -> "Archivo con extensión EXE (firma no reconocida)"
+                "iso" -> "Archivo con extensión ISO (firma no reconocida)"
+                "apk" -> "Archivo con extensión APK (firma no reconocida)"
+                else -> "Formato no identificado"
+            },
+            "No determinada", "Baja: extensión o contenido insuficiente",
+            "No se reconoció una firma compatible en el encabezado. El archivo puede estar cifrado, comprimido, incompleto o usar otro formato.",
+            "Obtener más información sobre el programa, inspeccionar el contenido completo y localizar código fuente o documentación técnica.",
+            "No se debe elegir un motor de compatibilidad basándose únicamente en la extensión.")
+    }
+
+    private fun archive(format: String, route: String) = AnalysisResult(format, "Depende del contenido", "Alta: firma reconocida",
+        "Se reconoció un contenedor. Todavía no se ha inspeccionado su contenido interno.", route,
+        "Extraer archivos de forma segura y analizar cada ejecutable y biblioteca por separado.")
+
+    private fun unknown(format: String, route: String) = AnalysisResult(format, "No aplica", "Alta: firma reconocida",
+        "Se identificó un formato de datos, no necesariamente un programa ejecutable.", route,
+        "El análisis de portabilidad depende de la aplicación que consuma este archivo.")
+}
