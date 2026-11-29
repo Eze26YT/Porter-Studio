@@ -56,7 +56,7 @@ object ArchiveExtractor {
   return "EXTRACCIÓN COMPLETADA\n\nArchivos extraídos: $count\nDatos escritos: ${String.format(Locale.US, "%.2f MB", totalBytes / 1048576.0)}\nEntradas omitidas: $skipped\n\nSe bloquean rutas absolutas o con '..'. Usá una carpeta destino dedicada."
  }
  private fun safeParts(path: String): List<String> {
-  val normalized = path.replace('\\\\', '/').trim()
+  val normalized = path.replace('\\', '/').trim()
   require(!normalized.startsWith("/") && !normalized.contains(':') && normalized.split('/').none { it == ".." }) { "Ruta insegura: $path" }
   return normalized.split('/').filter { it.isNotBlank() && it != "." }
  }
