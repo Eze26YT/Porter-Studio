@@ -134,7 +134,6 @@ class MainActivity : Activity() {
             val source = archiveUri
             if (tree != null && source != null) {
                 try { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) { }
-                try { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) { }
                 extractButton.isEnabled = false
                 report.text = "EXTRAYENDO ARCHIVO…\\n\\nFormato: $archiveName\\nLa extracción se ejecuta en segundo plano. No cierres Porter Studio."
                 Thread {
