@@ -42,7 +42,7 @@ internal object IsoInspector {
         val rootSector = u32(vd, 0x14)
         val rootSize = u32(vd, 0x18)
         if (rootSector == 0L || rootSize <= 0 || rootSize > MAX_DIRECTORY_BYTES)
-            return "ISO INSPECTOR\nXDVDFS detectado (§{layout}), pero la tabla raíz no es válida."
+            return "ISO INSPECTOR\nXDVDFS detectado (${layout}), pero la tabla raíz no es válida."
         val entries = mutableListOf<Entry>()
         scanXdvDirectory(channel, base, rootSector, rootSize, "", 0, entries, mutableSetOf())
         val candidates = entries.filter { isInterestingExecutable(it.name) }
@@ -52,11 +52,11 @@ internal object IsoInspector {
             appendLine("ISO INSPECTOR")
             appendLine("━━━━━━━━━━━━━━━━━━━━")
             appendLine("Sistema de archivos: XDVDFS (Xbox Disc File System)")
-            appendLine("Diseño: §{layout}")
+            appendLine("Diseño: ${layout}")
             appendLine("Desplazamiento de partición: 0x" + base.toString(16).uppercase(Locale.ROOT))
-            appendLine("Entradas examinadas: §{entries.size}")
-            appendLine("Directorios: §{entries.count { it.directory }}")
-            appendLine("Archivos candidatos: §{candidates.size}")
+            appendLine("Entradas examinadas: ${entries.size}")
+            appendLine("Directorios: ${entries.count { it.directory }}")
+            appendLine("Archivos candidatos: ${candidates.size}")
             appendLine()
             appendLine("PLATAFORMA / FORMATO")
             appendLine("Disco de Xbox/Xbox 360 confirmado por la firma XDVDFS.")
@@ -119,8 +119,8 @@ internal object IsoInspector {
             appendLine("━━━━━━━━━━━━━━━━━━━━")
             appendLine("Volumen: " + if (volumeId.isBlank()) "(sin etiqueta)" else volumeId)
             appendLine("Sistema de archivos: ISO 9660")
-            appendLine("Entradas examinadas: §{entries.size}")
-            appendLine("Archivos candidatos: §{candidates.size}")
+            appendLine("Entradas examinadas: ${entries.size}")
+            appendLine("Archivos candidatos: ${candidates.size}")
             candidates.take(80).forEach { appendLine(it.path + sizeLabel(it.size)) }
             appendLine("No se reconoció XDVDFS en las ubicaciones conocidas.")
         }
