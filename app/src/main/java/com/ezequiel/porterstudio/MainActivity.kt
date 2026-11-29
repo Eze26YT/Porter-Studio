@@ -18,8 +18,8 @@ class MainActivity : Activity() {
     private lateinit var report: TextView
     private lateinit var chooseButton: Button
     private val accent = 0xFF55D6BE.toInt()
-    private val background = 0xFF101820.toInt()
-    private val panel = 0xFF1B2935.toInt()
+    private val backgroundColorValue = 0xFF101820.toInt()
+    private val panelColorValue = 0xFF1B2935.toInt()
     private val muted = 0xFFB7C7D3.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +30,7 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
+            setBackgroundColor(backgroundColorValue)
             setPadding(dp(22), dp(28), dp(22), dp(22))
         }
         val scroll = ScrollView(this)
@@ -57,7 +57,7 @@ class MainActivity : Activity() {
             textSize = 15f
             setTextColor(-1)
             setPadding(dp(18), dp(18), dp(18), dp(18))
-            setBackgroundColor(panel)
+            setBackgroundColor(panelColorValue)
             setTextIsSelectable(true)
         }
         val footer = TextView(this).apply {
