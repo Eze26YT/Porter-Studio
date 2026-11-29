@@ -17,6 +17,9 @@ import java.util.Locale
 class MainActivity : Activity() {
     private lateinit var report: TextView
     private lateinit var chooseButton: Button
+    private lateinit var extractButton: Button
+    private lateinit var compatibilityButton: Button
+    private var archiveUri: Uri? = null
     private val accent = 0xFF55D6BE.toInt()
     private val backgroundColorValue = 0xFF101820.toInt()
     private val panelColorValue = 0xFF1B2935.toInt()
@@ -70,11 +73,26 @@ class MainActivity : Activity() {
         content.addView(brand)
         content.addView(subtitle)
         content.addView(chooseButton, LinearLayout.LayoutParams(-1, dp(54)))
+        extractButton = Button(this).apply { text = "EXTRAER ARCHIVO ZIP"; setOnClickListener { selectArchive() } }
+        content.addView(extractButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        compatibilityButton = Button(this).apply { text = "MOTORES DE COMPATIBILIDAD"; setOnClickListener { openCompatibilityTools() } }
+        content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         content.addView(report, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         content.addView(footer)
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun selectArchive() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }
+        startActivityForResult(intent, REQUEST_ARCHIVE)
+    }
+
+    private fun openCompatibilityTools() {
+        report.text = "KIT DE COMPATIBILIDAD\n\nPara programas Windows en Android ARM64, los motores más relevantes son Wine + Box64, integrados en distribuciones como Winlator. No se incorporan automáticamente al APK de Porter Studio: deben instalarse como aplicaciones externas y su compatibilidad depende del dispositivo.\n\nWinlator: https://github.com/brunodev85/Winlator\nTermux: https://github.com/termux/termux-app\n\nPRIMER OBJETIVO\nPreparar y organizar los archivos del juego, comprobar requisitos y luego probarlo en un entorno de compatibilidad separado. Porter Studio no ejecuta EXE de Windows directamente todavía."
+        val chooser = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/brunodev85/Winlator"))
+        try { startActivity(chooser) } catch (_: Exception) { }
     }
 
     private fun openFilePicker() {
@@ -88,7 +106,18 @@ class MainActivity : Activity() {
     @Deprecated("Using the platform result callback for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_FILE && resultCode == RESULT_OK) {
+        if (requestCode == REQUEST_ARCHIVE && resultCode == RESULT_OK) {
+            data?.data?.let { archiveUri = it; val folder = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); startActivityForResult(folder, REQUEST_OUTPUT) }
+        } else if (requestCode == REQUEST_OUTPUT && resultCode == RESULT_OK) {
+            val tree = data?.data
+            val source = archiveUri
+            if (tree != null && source != null) {
+                try { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) { }
+                report.text = "EXTRAYENDO ZIP…"
+                try { report.text = ZipExtractor.extract(source, tree, contentResolver) }
+                catch (e: Exception) { report.text = "EXTRACCIÓN FALLIDA\n\n" + (e.message ?: "Error desconocido") }
+            }
+        } else if (requestCode == REQUEST_FILE && resultCode == RESULT_OK) {
             data?.data?.let { uri ->
                 try {
                     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -181,7 +210,7 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    companion object { private const val REQUEST_FILE = 4102 }
+    companion object { private const val REQUEST_FILE = 4102; private const val REQUEST_ARCHIVE = 4103; private const val REQUEST_OUTPUT = 4104 }
 }
 
 private data class AnalysisResult(
