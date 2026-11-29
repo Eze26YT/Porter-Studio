@@ -108,8 +108,12 @@ class MainActivity : Activity() {
                 ?: throw IllegalStateException("Android no permitió leer el archivo.")
             val result = FileAnalyzer.inspect(name, bytes)
             val isoDetails = if (result.format.startsWith("Imagen de disco ISO")) {
-                try { "\\n\\n" + IsoInspector.inspect(uri, contentResolver) }
-                catch (isoError: Exception) { "\\n\\nISO INSPECTOR\\nNo se pudo examinar el contenido: " + (isoError.message ?: "error de lectura") }
+                try { "\n\n" + IsoInspector.inspect(uri, contentResolver) }
+                catch (isoError: Exception) { "\n\nISO INSPECTOR\nNo se pudo examinar el contenido: " + (isoError.message ?: "error de lectura") }
+            } else ""
+            val xexDetails = if (bytes.size >= 4 && String(bytes, 0, 4, Charsets.US_ASCII) == "XEX2") {
+                try { "\n\n" + XexInspector.inspect(uri, contentResolver) }
+                catch (xexError: Exception) { "\n\nXEX INSPECTOR\nNo se pudo examinar la cabecera: " + (xexError.message ?: "error de lectura") }
             } else ""
             report.text = buildString {
                 appendLine("INFORME DE ANÁLISIS")
@@ -133,6 +137,7 @@ class MainActivity : Activity() {
                 appendLine()
                 appendLine("Evaluación inicial basada en el encabezado y nombre del archivo. No garantiza que el programa pueda portearse.")
                 append(isoDetails)
+                append(xexDetails)
             }
         } catch (e: Exception) {
             report.text = "NO SE PUDO ANALIZAR\n\n" + (e.message ?: "Error de lectura desconocido.") +
@@ -195,6 +200,13 @@ private object FileAnalyzer {
         fun ascii(offset: Int, value: String): Boolean =
             offset >= 0 && offset + value.length <= b.size &&
                 value.indices.all { u(offset + it) == value[it].code }
+
+        if (ascii(0, "XEX2")) return AnalysisResult(
+            "Ejecutable Xbox 360 XEX2", "PowerPC personalizado de Xbox 360", "Alta: firma XEX2",
+            "Se detectó un ejecutable de Xbox 360. No es un ejecutable Windows ni Android.",
+            "Analizar la cabecera XEX, sus metadatos y dependencias; después evaluar las opciones reales de emulación o recompilación.",
+            "El formato XEX no se convierte directamente en APK. La compatibilidad depende del hardware, sistema y servicios de Xbox 360."
+        )
 
         if (ascii(0, "MZ")) {
             val peOffset = if (b.size >= 0x40) u(0x3C) or (u(0x3D) shl 8) or (u(0x3E) shl 16) or (u(0x3F) shl 24) else -1
