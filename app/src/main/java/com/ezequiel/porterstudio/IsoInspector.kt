@@ -16,86 +16,148 @@ import java.util.Locale
 internal object IsoInspector {
     private const val SECTOR = 2048L
     private const val PVD_OFFSET = 16L * SECTOR
-    private const val MAX_ENTRIES = 2500
-    private const val MAX_DEPTH = 8
-    private const val MAX_DIRECTORY_BYTES = 8 * 1024 * 1024
+    private const val MAX_ENTRIES = 5000
+    private const val MAX_DEPTH = 12
+    private const val MAX_DIRECTORY_BYTES = 16 * 1024 * 1024
 
     fun inspect(uri: Uri, resolver: ContentResolver): String {
-        val pfd = resolver.openFileDescriptor(uri, "r")
-            ?: return "ISO INSPECTOR\nNo se pudo abrir la imagen para lectura aleatoria."
+        val pfd = resolver.openFileDescriptor(uri, "r") ?: return "ISO INSPECTOR\nNo se pudo abrir la imagen."
         pfd.use { descriptor ->
             FileInputStream(descriptor.fileDescriptor).use { input ->
                 val channel = input.channel
-                val pvd = readAt(channel, PVD_OFFSET, SECTOR.toInt())
-                    ?: return "ISO INSPECTOR\nNo se pudo leer el descriptor primario (sector 16). El proveedor quizá no permite acceso aleatorio."
-                if (pvd[0].toInt() and 0xFF != 1 ||
-                    String(pvd, 1, 5, Charsets.US_ASCII) != "CD001") {
-                    return "ISO INSPECTOR\nNo se encontró un descriptor primario ISO 9660 válido en el sector 16. Puede ser otro formato de disco o una imagen con estructura distinta."
-                }
-
-                val volumeId = String(pvd, 40, 32, Charsets.US_ASCII).trim().trim('\u0000')
-                val rootLength = pvd[156].toInt() and 0xFF
-                if (rootLength < 34 || 156 + rootLength > pvd.size) {
-                    return "ISO INSPECTOR\nDescriptor ISO válido, pero el registro del directorio raíz está dañado o incompleto."
-                }
-                val root = parseRecord(pvd, 156, rootLength)
-                    ?: return "ISO INSPECTOR\nNo se pudo interpretar el directorio raíz."
-
-                val entries = mutableListOf<Entry>()
-                val visited = mutableSetOf<Long>()
-                scanDirectory(channel, root.extent, root.size, "", 0, entries, visited)
-
-                val executables = entries.filter { isInterestingExecutable(it.name) }
-                val folders = entries.count { it.directory }
-                val xex = entries.filter { it.name.endsWith(".xex", true) || it.name.equals("default.xex", true) }
-                val windows = entries.filter { it.name.endsWith(".exe", true) || it.name.endsWith(".dll", true) }
-                val ps3 = entries.any { it.name.equals("EBOOT.BIN", true) }
-                val gameMarkers = entries.filter {
-                    val n = it.name.lowercase(Locale.ROOT)
-                    n.contains("xbox") || n.contains("ps3") || n.contains("gtaiv") ||
-                        n.contains("default.xex") || n.contains("setup.exe")
-                }
-
-                return buildString {
-                    appendLine("ISO INSPECTOR")
-                    appendLine("━━━━━━━━━━━━━━━━━━━━")
-                    appendLine("Volumen: " + if (volumeId.isBlank()) "(sin etiqueta)" else volumeId)
-                    appendLine("Entradas examinadas: ${entries.size}")
-                    appendLine("Directorios: $folders")
-                    appendLine("Archivos candidatos: ${executables.size}")
-                    appendLine()
-                    appendLine("PLATAFORMA / FORMATO")
-                    when {
-                        xex.isNotEmpty() -> appendLine("Se encontraron archivos XEX de Xbox 360. Indicio fuerte de contenido Xbox 360.")
-                        ps3 -> appendLine("Se encontró EBOOT.BIN, posible estructura de PlayStation 3. Requiere confirmar el formato.")
-                        windows.isNotEmpty() -> appendLine("Se encontraron EXE/DLL de Windows. Esto no confirma por sí solo que sea la edición de PC.")
-                        else -> appendLine("No se detectó un ejecutable de plataforma concluyente en las entradas examinadas.")
+                val layouts = listOf("XISO/reconstruida" to 0L, "XGD2 Xbox 360" to 0x0FD90000L, "XGD3 Xbox 360" to 0x02080000L, "XGD1 Xbox" to 0x18300000L)
+                for ((layout, base) in layouts) {
+                    val vd = readAt(channel, base + 32L * SECTOR, SECTOR.toInt()) ?: continue
+                    if (String(vd, 0, 20, Charsets.US_ASCII) == "MICROSOFT*XBOX*MEDIA" &&
+                        String(vd, 0x7EC, 20, Charsets.US_ASCII) == "MICROSOFT*XBOX*MEDIA") {
+                        return inspectXdvdfs(channel, vd, base, layout)
                     }
-                    appendLine()
-                    appendLine("EJECUTABLES Y ARCHIVOS RELEVANTES")
-                    if (executables.isEmpty()) appendLine("No se encontraron candidatos con las extensiones conocidas.")
-                    else executables.take(80).forEach { entry ->
-                        appendLine((if (entry.directory) "[DIR] " else "") + entry.path + sizeLabel(entry.size))
-                    }
-                    if (executables.size > 80) appendLine("… y ${executables.size - 80} candidatos adicionales.")
-                    if (gameMarkers.isNotEmpty()) {
-                        appendLine()
-                        appendLine("INDICIOS")
-                        gameMarkers.take(30).forEach { appendLine(it.path) }
-                    }
-                    appendLine()
-                    appendLine("RESULTADO")
-                    appendLine(when {
-                        xex.isNotEmpty() -> "La imagen contiene al menos un ejecutable XEX. No es un APK ni un programa Android; un port requeriría una reimplementación o una capa especializada, y no equivale a convertir el XEX."
-                        ps3 -> "La estructura parece incluir contenido de PS3. Los ejecutables de consola suelen estar cifrados y no se convierten directamente a Android."
-                        windows.isNotEmpty() -> "Hay componentes Windows para analizar individualmente. El siguiente paso es revisar arquitectura, dependencias y motor gráfico."
-                        else -> "El listado está disponible, pero hace falta identificar manualmente el ejecutable principal o reconocer el sistema de archivos de esta edición."
-                    })
-                    appendLine()
-                    appendLine("Nota: análisis de metadatos y nombres. No se extrajeron archivos ni se descifró contenido.")
                 }
+                return inspectIso9660(channel)
             }
         }
+    }
+
+    private fun inspectXdvdfs(channel: FileChannel, vd: ByteArray, base: Long, layout: String): String {
+        val rootSector = u32(vd, 0x14)
+        val rootSize = u32(vd, 0x18)
+        if (rootSector == 0L || rootSize <= 0 || rootSize > MAX_DIRECTORY_BYTES)
+            return "ISO INSPECTOR\nXDVDFS detectado (§{layout}), pero la tabla raíz no es válida."
+        val entries = mutableListOf<Entry>()
+        scanXdvDirectory(channel, base, rootSector, rootSize, "", 0, entries, mutableSetOf())
+        val candidates = entries.filter { isInterestingExecutable(it.name) }
+        val xex = entries.filter { it.name.endsWith(".xex", true) }
+        val defaultXex = entries.any { it.name.equals("default.xex", true) }
+        return buildString {
+            appendLine("ISO INSPECTOR")
+            appendLine("━━━━━━━━━━━━━━━━━━━━")
+            appendLine("Sistema de archivos: XDVDFS (Xbox Disc File System)")
+            appendLine("Diseño: §{layout}")
+            appendLine("Desplazamiento de partición: 0x" + base.toString(16).uppercase(Locale.ROOT))
+            appendLine("Entradas examinadas: §{entries.size}")
+            appendLine("Directorios: §{entries.count { it.directory }}")
+            appendLine("Archivos candidatos: §{candidates.size}")
+            appendLine()
+            appendLine("PLATAFORMA / FORMATO")
+            appendLine("Disco de Xbox/Xbox 360 confirmado por la firma XDVDFS.")
+            appendLine()
+            appendLine("EJECUTABLES Y ARCHIVOS RELEVANTES")
+            if (candidates.isEmpty()) appendLine("No se encontraron ejecutables conocidos.")
+            else candidates.take(100).forEach { appendLine(it.path + sizeLabel(it.size)) }
+            appendLine()
+            appendLine("RESULTADO")
+            when {
+                defaultXex -> appendLine("Se localizó default.xex, probable ejecutable principal de Xbox 360.")
+                xex.isNotEmpty() -> appendLine("Se localizaron archivos XEX de Xbox 360.")
+                else -> appendLine("XDVDFS fue reconocido y se leyó su árbol, pero no apareció ningún XEX.")
+            }
+            appendLine("No es un ejecutable Windows ni Android. No se extrajeron archivos ni se descifró contenido.")
+        }
+    }
+
+    private fun scanXdvDirectory(
+        channel: FileChannel, base: Long, sector: Long, size: Long, parent: String, depth: Int,
+        output: MutableList<Entry>, visitedDirs: MutableSet<Long>
+    ) {
+        if (depth > MAX_DEPTH || output.size >= MAX_ENTRIES || size <= 0 || size > MAX_DIRECTORY_BYTES || !visitedDirs.add(sector)) return
+        val table = readAt(channel, base + sector * SECTOR, size.toInt()) ?: return
+        val visitedNodes = mutableSetOf<Int>()
+        fun walk(pos: Int, level: Int) {
+            if (level > MAX_ENTRIES || output.size >= MAX_ENTRIES || pos < 0 || pos + 14 > table.size || !visitedNodes.add(pos)) return
+            val left = u16(table, pos)
+            val right = u16(table, pos + 2)
+            val fileSector = u32(table, pos + 4)
+            val fileSize = u32(table, pos + 8)
+            val attr = table[pos + 12].toInt() and 0xFF
+            val nameLen = table[pos + 13].toInt() and 0xFF
+            if (nameLen == 0 || pos + 14 + nameLen > table.size) return
+            val name = String(table, pos + 14, nameLen, Charsets.US_ASCII).trimEnd('\u0000')
+            if (name.isBlank()) return
+            if (left != 0) walk(left * 4, level + 1)
+            val isDir = (attr and 0x10) != 0
+            val path = if (parent.isEmpty()) name else parent + "/" + name
+            output.add(Entry(name, path, fileSector, fileSize, isDir))
+            if (isDir && fileSector > 0 && fileSize > 0) scanXdvDirectory(channel, base, fileSector, fileSize, path, depth + 1, output, visitedDirs)
+            if (right != 0) walk(right * 4, level + 1)
+        }
+        if (table.isNotEmpty()) walk(0, 0)
+    }
+
+    private fun inspectIso9660(channel: FileChannel): String {
+        val pvd = readAt(channel, PVD_OFFSET, SECTOR.toInt()) ?: return "ISO INSPECTOR\nNo se pudo leer el descriptor primario ISO 9660."
+        if (pvd[0].toInt() and 0xFF != 1 || String(pvd, 1, 5, Charsets.US_ASCII) != "CD001")
+            return "ISO INSPECTOR\nNo se reconoció ISO 9660 ni XDVDFS en las ubicaciones conocidas."
+        val volumeId = String(pvd, 40, 32, Charsets.US_ASCII).trim().trim('\u0000')
+        val len = pvd[156].toInt() and 0xFF
+        if (len < 34 || 156 + len > pvd.size) return "ISO INSPECTOR\nDirectorio raíz ISO no válido."
+        val root = parseIsoRecord(pvd, 156, len) ?: return "ISO INSPECTOR\nNo se pudo leer el directorio raíz."
+        val entries = mutableListOf<Entry>()
+        scanIsoDirectory(channel, root.extent, root.size, "", 0, entries, mutableSetOf())
+        val candidates = entries.filter { isInterestingExecutable(it.name) }
+        return buildString {
+            appendLine("ISO INSPECTOR")
+            appendLine("━━━━━━━━━━━━━━━━━━━━")
+            appendLine("Volumen: " + if (volumeId.isBlank()) "(sin etiqueta)" else volumeId)
+            appendLine("Sistema de archivos: ISO 9660")
+            appendLine("Entradas examinadas: §{entries.size}")
+            appendLine("Archivos candidatos: §{candidates.size}")
+            candidates.take(80).forEach { appendLine(it.path + sizeLabel(it.size)) }
+            appendLine("No se reconoció XDVDFS en las ubicaciones conocidas.")
+        }
+    }
+
+    private fun scanIsoDirectory(
+        channel: FileChannel, extent: Long, size: Long, parent: String, depth: Int,
+        output: MutableList<Entry>, visited: MutableSet<Long>
+    ) {
+        if (depth > MAX_DEPTH || output.size >= MAX_ENTRIES || size <= 0 || size > MAX_DIRECTORY_BYTES || !visited.add(extent)) return
+        val data = readAt(channel, extent * SECTOR, size.toInt()) ?: return
+        var offset = 0
+        while (offset < data.size && output.size < MAX_ENTRIES) {
+            val len = data[offset].toInt() and 0xFF
+            if (len == 0) { offset = ((offset / SECTOR.toInt()) + 1) * SECTOR.toInt(); continue }
+            if (len < 34 || offset + len > data.size) break
+            val entry = parseIsoRecord(data, offset, len)
+            if (entry != null && entry.name != "." && entry.name != "..") {
+                val path = if (parent.isEmpty()) entry.name else parent + "/" + entry.name
+                val item = entry.copy(path = path)
+                output.add(item)
+                if (item.directory) scanIsoDirectory(channel, item.extent, item.size, path, depth + 1, output, visited)
+            }
+            offset += len
+        }
+    }
+
+    private fun parseIsoRecord(data: ByteArray, offset: Int, length: Int): Entry? {
+        if (length < 34 || offset < 0 || offset + length > data.size) return null
+        val extent = u32(data, offset + 2)
+        val size = u32(data, offset + 10)
+        val flags = data[offset + 25].toInt() and 0xFF
+        val nameLen = data[offset + 32].toInt() and 0xFF
+        if (nameLen == 0 || 33 + nameLen > length) return null
+        val raw = data.copyOfRange(offset + 33, offset + 33 + nameLen)
+        val name = if (nameLen == 1 && raw[0].toInt() == 0) "." else if (nameLen == 1 && raw[0].toInt() == 1) ".." else String(raw, Charsets.US_ASCII).substringBefore(';').trimEnd('.')
+        return Entry(name, name, extent, size, (flags and 0x02) != 0)
     }
 
     private data class Entry(val name: String, val path: String, val extent: Long, val size: Long, val directory: Boolean)
@@ -146,6 +208,8 @@ internal object IsoInspector {
             else String(raw, Charsets.US_ASCII).substringBefore(';').trimEnd('.')
         return Entry(name, name, extent, size, (flags and 0x02) != 0)
     }
+
+    private fun u16(data: ByteArray, offset: Int): Int = ByteBuffer.wrap(data, offset, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
 
     private fun u32(data: ByteArray, offset: Int): Long =
         ByteBuffer.wrap(data, offset, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xFFFFFFFFL
