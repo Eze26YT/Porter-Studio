@@ -19,11 +19,18 @@ internal object XexInspector {
         descriptor.use { pfd ->
             FileInputStream(pfd.fileDescriptor).use { input ->
                 val channel = input.channel
-                val header = readAt(channel, 0L, MAX_HEADER_BYTES)
-                    ?: return "XEX INSPECTOR\nNo se pudo leer la cabecera."
-                return inspectHeader(header, channel.size())
+                return inspectAt(channel, 0L, channel.size())
             }
         }
+    }
+
+    fun inspectAt(channel: FileChannel, position: Long, fileSize: Long): String {
+        if (position < 0 || fileSize < 24)
+            return "XEX INSPECTOR\\nEl archivo XEX es demasiado pequeño o la posición no es válida."
+        val bytesToRead = minOf(MAX_HEADER_BYTES.toLong(), fileSize).toInt()
+        val header = readAt(channel, position, bytesToRead)
+            ?: return "XEX INSPECTOR\\nNo se pudo leer la cabecera en la posición indicada."
+        return inspectHeader(header, fileSize)
     }
 
     private fun inspectHeader(data: ByteArray, fileSize: Long): String {
