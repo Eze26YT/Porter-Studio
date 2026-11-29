@@ -107,6 +107,10 @@ class MainActivity : Activity() {
             val bytes = contentResolver.openInputStream(uri)?.use { readHeader(it, 65536) }
                 ?: throw IllegalStateException("Android no permitió leer el archivo.")
             val result = FileAnalyzer.inspect(name, bytes)
+            val isoDetails = if (result.format.startsWith("Imagen de disco ISO")) {
+                try { "\\n\\n" + IsoInspector.inspect(uri, contentResolver) }
+                catch (isoError: Exception) { "\\n\\nISO INSPECTOR\\nNo se pudo examinar el contenido: " + (isoError.message ?: "error de lectura") }
+            } else ""
             report.text = buildString {
                 appendLine("INFORME DE ANÁLISIS")
                 appendLine("━━━━━━━━━━━━━━━━━━━━")
@@ -128,6 +132,7 @@ class MainActivity : Activity() {
                 appendLine(result.notes)
                 appendLine()
                 appendLine("Evaluación inicial basada en el encabezado y nombre del archivo. No garantiza que el programa pueda portearse.")
+                append(isoDetails)
             }
         } catch (e: Exception) {
             report.text = "NO SE PUDO ANALIZAR\n\n" + (e.message ?: "Error de lectura desconocido.") +
