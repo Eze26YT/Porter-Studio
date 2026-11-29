@@ -50,7 +50,7 @@ object ArchiveExtractor {
     } ?: error("No se pudo guardar el archivo descomprimido.") }
     count = 1
    }
-   lower.endsWith(".zip") -> return ZipExtractor.extract(source, tree, resolver)
+   lower.endsWith(".zip") -> { input.close(); return ZipExtractor.extract(source, tree, resolver) }
    else -> error("Formato no admitido. Acepta ZIP, TAR, TAR.XZ, TXZ, TAR.GZ, TGZ y XZ.")
   }
   return "EXTRACCIÓN COMPLETADA\n\nArchivos extraídos: $count\nDatos escritos: ${String.format(Locale.US, "%.2f MB", totalBytes / 1048576.0)}\nEntradas omitidas: $skipped\n\nSe bloquean rutas absolutas o con '..'. Usá una carpeta destino dedicada."
