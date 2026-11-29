@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var compatibilityButton: Button
     private lateinit var elfButton: Button
     private var archiveUri: Uri? = null
+    private var archiveName: String = "archivo"
     private val accent = 0xFF55D6BE.toInt()
     private val backgroundColorValue = 0xFF101820.toInt()
     private val panelColorValue = 0xFF1B2935.toInt()
@@ -74,7 +75,7 @@ class MainActivity : Activity() {
         content.addView(brand)
         content.addView(subtitle)
         content.addView(chooseButton, LinearLayout.LayoutParams(-1, dp(54)))
-        extractButton = Button(this).apply { text = "EXTRAER ARCHIVO ZIP"; setOnClickListener { selectArchive() } }
+        extractButton = Button(this).apply { text = "EXTRAER ARCHIVOS (ZIP / TAR / XZ)"; setOnClickListener { selectArchive() } }
         content.addView(extractButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         compatibilityButton = Button(this).apply { text = "MOTORES DE COMPATIBILIDAD"; setOnClickListener { openCompatibilityTools() } }
         content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
@@ -115,7 +116,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_ARCHIVE && resultCode == RESULT_OK) {
-            data?.data?.let { archiveUri = it; val folder = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); startActivityForResult(folder, REQUEST_OUTPUT) }
+            data?.data?.let { archiveUri = it; archiveName = queryName(it); val folder = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); startActivityForResult(folder, REQUEST_OUTPUT) }
         } else if (requestCode == REQUEST_OUTPUT && resultCode == RESULT_OK) {
             val tree = data?.data
             val source = archiveUri
