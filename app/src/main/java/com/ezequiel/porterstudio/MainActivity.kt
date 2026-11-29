@@ -19,6 +19,7 @@ class MainActivity : Activity() {
     private lateinit var chooseButton: Button
     private lateinit var extractButton: Button
     private lateinit var compatibilityButton: Button
+    private lateinit var elfButton: Button
     private var archiveUri: Uri? = null
     private val accent = 0xFF55D6BE.toInt()
     private val backgroundColorValue = 0xFF101820.toInt()
@@ -77,6 +78,8 @@ class MainActivity : Activity() {
         content.addView(extractButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         compatibilityButton = Button(this).apply { text = "MOTORES DE COMPATIBILIDAD"; setOnClickListener { openCompatibilityTools() } }
         content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        elfButton = Button(this).apply { text = "INSPECTOR ELF / LINUX"; setOnClickListener { openElfPicker() } }
+        content.addView(elfButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         content.addView(report, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         content.addView(footer)
         scroll.addView(content)
@@ -93,6 +96,11 @@ class MainActivity : Activity() {
         report.text = "KIT DE COMPATIBILIDAD\n\nPara programas Windows en Android ARM64, los motores más relevantes son Wine + Box64, integrados en distribuciones como Winlator. No se incorporan automáticamente al APK de Porter Studio: deben instalarse como aplicaciones externas y su compatibilidad depende del dispositivo.\n\nWinlator: https://github.com/brunodev85/Winlator\nTermux: https://github.com/termux/termux-app\n\nPRIMER OBJETIVO\nPreparar y organizar los archivos del juego, comprobar requisitos y luego probarlo en un entorno de compatibilidad separado. Porter Studio no ejecuta EXE de Windows directamente todavía."
         val chooser = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/brunodev85/Winlator"))
         try { startActivity(chooser) } catch (_: Exception) { }
+    }
+
+    private fun openElfPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }
+        startActivityForResult(intent, REQUEST_ELF)
     }
 
     private fun openFilePicker() {
@@ -117,6 +125,11 @@ class MainActivity : Activity() {
                 try { report.text = ZipExtractor.extract(source, tree, contentResolver) }
                 catch (e: Exception) { report.text = "EXTRACCIÓN FALLIDA\n\n" + (e.message ?: "Error desconocido") }
             }
+        } else if (requestCode == REQUEST_ELF && resultCode == RESULT_OK) {
+            data?.data?.let { uri ->
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+                inspectElf(uri)
+            }
         } else if (requestCode == REQUEST_FILE && resultCode == RESULT_OK) {
             data?.data?.let { uri ->
                 try {
@@ -125,6 +138,19 @@ class MainActivity : Activity() {
                 analyze(uri)
             }
         }
+    }
+
+    private fun inspectElf(uri: Uri) {
+        elfButton.isEnabled = false
+        report.text = "INSPECCIONANDO ELF / LINUX…"
+        try {
+            val name = queryName(uri)
+            val size = querySize(uri)
+            val details = ElfInspector.inspect(uri, contentResolver)
+            report.text = "ARCHIVO: $name\\nTamaño: ${formatSize(size)}\\n\\n$details"
+        } catch (e: Exception) {
+            report.text = "INSPECCIÓN ELF FALLIDA\\n\\n" + (e.message ?: "No se pudo leer el ejecutable.")
+        } finally { elfButton.isEnabled = true }
     }
 
     private fun analyze(uri: Uri) {
@@ -210,7 +236,7 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    companion object { private const val REQUEST_FILE = 4102; private const val REQUEST_ARCHIVE = 4103; private const val REQUEST_OUTPUT = 4104 }
+    companion object { private const val REQUEST_FILE = 4102; private const val REQUEST_ARCHIVE = 4103; private const val REQUEST_OUTPUT = 4104; private const val REQUEST_ELF = 4105 }
 }
 
 private data class AnalysisResult(
