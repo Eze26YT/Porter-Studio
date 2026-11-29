@@ -8,6 +8,7 @@ Android-native toolkit for inspecting desktop and legacy software and preparing 
 - Recognize common signatures: Windows PE (EXE/DLL), ELF, SWF, ISO 9660, APK, JAR, ZIP, RAR, 7Z, CAB and DEX.
 - Detect PE and ELF CPU architecture when possible.
 - Produce a Spanish diagnostic report with a suggested porting route and limitations.
+- Inspect ISO 9660 images by reading directory metadata directly, without extracting the entire image; list candidate executables and identify clues such as Xbox 360 XEX or Windows EXE/DLL.
 - Build a debug APK automatically with GitHub Actions.
 
 ## Important
