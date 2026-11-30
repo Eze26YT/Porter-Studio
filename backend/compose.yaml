@@ -1,0 +1,86 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      JWT_ISSUER: ${JWT_ISSUER:?Set JWT_ISSUER in backend/.env}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?Set JWT_AUDIENCE in backend/.env}
+      JWT_JWKS_URL: ${JWT_JWKS_URL:?Set JWT_JWKS_URL in backend/.env}
+      PORTER_DATA_DIR: /srv/porter/data
+      PORTER_DATABASE_PATH: /srv/porter/data/porter.sqlite3
+      PORTER_MAX_UPLOAD_BYTES: ${PORTER_MAX_UPLOAD_BYTES:-1073741824}
+    volumes:
+      - ${PORTER_HOST_DATA_DIR:?Set PORTER_HOST_DATA_DIR in backend/.env}:/srv/porter/data
+    expose:
+      - "8080"
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.runner
+    restart: unless-stopped
+    environment:
+      PORTER_DATA_DIR: /srv/porter/data
+      PORTER_DATABASE_PATH: /srv/porter/data/porter.sqlite3
+      PORTER_RUNNER_WORK_DIR: /srv/porter-runner/work
+      PORTER_RUNNER_POLL_SECONDS: ${PORTER_RUNNER_POLL_SECONDS:-3}
+      PORTER_GHIDRA_TIMEOUT_SECONDS: ${PORTER_GHIDRA_TIMEOUT_SECONDS:-1200}
+      PORTER_GHIDRA_IMAGE: porter-ghidra-worker:12.2-pinned
+    volumes:
+      # These paths must match the host paths exactly; the Docker daemon mounts them into the analysis worker.
+      - ${PORTER_HOST_DATA_DIR:?Set PORTER_HOST_DATA_DIR in backend/.env}:/srv/porter/data
+      - ${PORTER_HOST_RUNNER_DIR:?Set PORTER_HOST_RUNNER_DIR in backend/.env}:/srv/porter-runner
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      PORTER_DOMAIN: ${PORTER_DOMAIN:?Set PORTER_DOMAIN in backend/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in backend/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - internal
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  internal:
+
+volumes:
+  caddy_data:
+  caddy_config:
