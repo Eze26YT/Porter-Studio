@@ -14,12 +14,17 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.EditText
 import android.widget.Toast
+import android.widget.ProgressBar
 import android.app.AlertDialog
 import java.io.InputStream
 import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var report: TextView
+    private lateinit var progressPanel: LinearLayout
+    private lateinit var progressTitle: TextView
+    private lateinit var progressBar: ProgressBar
+    private lateinit var progressDetails: TextView
     private lateinit var chooseButton: Button
     private lateinit var extractButton: Button
     private lateinit var compatibilityButton: Button
@@ -99,6 +104,31 @@ class MainActivity : Activity() {
         qemuButton = Button(this).apply { text = "QEMU · PERFIL DE EMULACIÓN"; setOnClickListener { openQemuPicker() } }
         content.addView(qemuButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         content.addView(report, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        progressPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setBackgroundColor(panelColorValue)
+            visibility = View.GONE
+        }
+        progressTitle = TextView(this).apply {
+            text = "PROCESO DE PORTER STUDIO"
+            textSize = 16f
+            setTextColor(-1)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+        }
+        progressDetails = TextView(this).apply {
+            textSize = 13f
+            setTextColor(muted)
+            setPadding(0, dp(10), 0, 0)
+        }
+        progressPanel.addView(progressTitle)
+        progressPanel.addView(progressBar, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(12) })
+        progressPanel.addView(progressDetails)
+        content.addView(progressPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
         portButton = Button(this).apply {
             text = "PORTEAR"
             visibility = View.GONE
@@ -372,6 +402,7 @@ class MainActivity : Activity() {
         portButton.isEnabled = false
         portButton.text = "ENVIANDO ARCHIVO…"
         report.text = lastAnalysisReport + "\\n\\nPREPARANDO TU PROYECTO…\\nNo cierres Porter Studio."
+        showPortingProgress("Preparando el archivo", 0, "Verificando el archivo y organizando el análisis.")
         Thread {
             try {
                 val result = BackendPortClient.submitAndWait(
@@ -381,20 +412,59 @@ class MainActivity : Activity() {
                     architecture = input.architecture, routeName = plan.routeName,
                     stepIds = plan.steps.map { it.id }.filter { it in BackendPortClient.allowedSteps },
                     contentResolver = contentResolver,
-                    onStatus = { status -> runOnUiThread { report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO\\n\\n${friendlyProgress(status)}" } }
+                    onStatus = { status -> runOnUiThread {
+                        report.text = lastAnalysisReport + "\\n\\n${friendlyProgress(status)}"
+                        updatePortingProgress(status)
+                    } }
                 )
                 activeBackendJobId = result.jobId
                 runOnUiThread {
+                    updatePortingProgress("Estado: ${result.state}\\nProgreso confirmado: 100%\\n${result.message}")
                     report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO FINALIZADO\\n\\nID: ${result.jobId}\\nEstado: ${friendlyState(result.state)}\\n\\n${hideEngineInternals(result.message)}" +
                         (result.report?.let { "\\n\\nINFORME TÉCNICO\\n\\n${hideEngineInternals(it)}" } ?: "")
                 }
             } catch (e: Exception) {
-                runOnUiThread { report.text = lastAnalysisReport + "\\n\\nNO SE PUDO INICIAR EL PROCESO\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nPodés configurar el backend o volver a intentar PORTEAR." }
+                runOnUiThread {
+                    showPortingProgress("No se pudo completar", 0, "El servicio no pudo procesar el archivo. Podés volver a intentarlo.") report.text = lastAnalysisReport + "\\n\\nNO SE PUDO INICIAR EL PROCESO\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nPodés configurar el backend o volver a intentar PORTEAR." }
             } finally {
                 runOnUiThread { portButton.isEnabled = true; portButton.text = "PORTEAR" }
             }
         }.start()
     }
+    private fun showPortingProgress(title: String, percent: Int, detail: String) {
+        progressPanel.visibility = View.VISIBLE
+        progressTitle.text = title
+        progressBar.progress = percent.coerceIn(0, 100)
+        progressDetails.text = detail
+    }
+
+    private fun updatePortingProgress(raw: String) {
+        val percentMatch = Regex("Progreso confirmado: (\\\\d{1,3})%").find(raw)
+        val percent = percentMatch?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100) ?: 0
+        val state = Regex("Estado: ([A-Z_]+)").find(raw)?.groupValues?.get(1)
+        val title = when {
+            state == "NEEDS_INPUT" -> "Análisis completado"
+            state == "COMPLETED" -> "Proceso finalizado"
+            state == "FAILED" -> "No se pudo completar"
+            state == "CANCELLED" -> "Proceso cancelado"
+            state == "BLOCKED" -> "Pendiente de requisitos"
+            raw.contains("Subiendo archivo", true) -> "Enviando archivo"
+            raw.contains("Verificando carga", true) -> "Validando archivo"
+            raw.contains("Creando autorización", true) -> "Preparando archivo"
+            state == "ANALYZING" || raw.contains("análisis", true) -> "Analizando archivo"
+            else -> "Procesando tu proyecto"
+        }
+        val detail = when {
+            state == "NEEDS_INPUT" -> "El análisis terminó. Todavía faltan las etapas de adaptación y compilación para generar un APK."
+            state == "COMPLETED" -> "El servicio confirmó que el trabajo terminó."
+            state == "FAILED" -> "El proceso falló. Los detalles se muestran abajo."
+            raw.contains("Subiendo archivo", true) -> "Enviando el archivo seleccionado de forma segura."
+            percent > 0 -> "Progreso confirmado por el servicio: $percent%"
+            else -> friendlyProgress(raw).take(240)
+        }
+        showPortingProgress(title, percent, detail)
+    }
+
     private fun friendlyState(state: String): String = when (state) {
         "QUEUED" -> "En cola"
         "RUNNING" -> "En proceso"
