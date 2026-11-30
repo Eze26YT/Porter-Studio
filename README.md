@@ -25,6 +25,10 @@ After the local file analysis, the main screen exposes a single **PORTEAR** acti
 
 The planner is not an execution backend. Cloud dispatch, authenticated job submission, persistent background execution, engine adapters, APK packaging, and device/emulator testing still need to be implemented and verified. The app must not display a successful port or a completed percentage until those operations actually finish.
 
+## Backend API milestone
+
+An initial FastAPI backend now lives in [`backend/`](backend/README.md). It validates OIDC access tokens, accepts streamed uploads with size and SHA-256 checks, stores upload/job metadata in SQLite for development, and exposes owner-scoped job status, events, and cancellation. Jobs intentionally remain `BLOCKED` until the isolated runner is connected; this milestone does not execute uploaded programs or generate APKs. See the backend README for local setup and required deployment hardening.
+
 ## Remote backend roadmap
 
 The provider-neutral backend and isolated-runner architecture is documented in [`docs/REMOTE_BACKEND_IMPLEMENTATION_PLAN.md`](docs/REMOTE_BACKEND_IMPLEMENTATION_PLAN.md). The runner trust boundary and first metadata-only milestone are described in [`backend/runner/README.md`](backend/runner/README.md). These are implementation plans, not deployed services; no uploaded executable is run by the current app.
