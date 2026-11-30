@@ -143,8 +143,8 @@ internal object PortingOrchestrator {
                 route = "Windows PE → análisis → compatibilidad o recompilación"
                 feasibility = if (input.hasSourceCode) "Posible con adaptación del código" else "Condicional; no garantizada"
                 summary = "Se detectó un ejecutable o biblioteca de Windows. El plan prioriza descubrir dependencias y decidir entre recompilar con código fuente o usar una capa de compatibilidad."
-                step("static-analysis", "Analizar ejecutable y dependencias", listOf("Ghidra", "Binary Ninja"), "Binary Ninja es una alternativa de análisis y puede requerir licencia; no se ejecutan ambos motores sin necesidad.", EngineExecution.LICENSE_REQUIRED)
-                step("windows-debug", "Depuración dinámica cuando haga falta", listOf("x64dbg"), "x64dbg requiere un entorno Windows x86/x64 separado; no forma parte del runner Linux estándar.", EngineExecution.PLATFORM_REQUIRED)
+                step("static-analysis", "Analizar ejecutable y dependencias", listOf("Ghidra", "Binary Ninja"), "Ghidra es la ruta abierta inicial; Binary Ninja es una alternativa opcional que puede requerir licencia.", EngineExecution.CONDITIONAL)
+                step("windows-debug", "Depuración dinámica cuando haga falta", listOf("x64dbg"), "Solo se activa si el análisis estático no basta; requiere un entorno Windows x86/x64 separado.", EngineExecution.CONDITIONAL)
                 if (input.hasSourceCode) {
                     step("source-port", "Adaptar el código fuente a Android", listOf("Android NDK", "LLVM / Clang", "CMake + Ninja"), "Recompilar y sustituir APIs de Windows por alternativas Android.")
                 } else {
@@ -209,7 +209,7 @@ internal object PortingOrchestrator {
                 route = "Identificación avanzada → decisión de viabilidad"
                 feasibility = "No determinada"
                 summary = "No hay información suficiente para elegir una ruta segura. Se necesita identificar el formato real antes de ejecutar motores."
-                step("format-identification", "Identificar formato y estructura", listOf("Ghidra", "Binary Ninja"), "Inspección estática adicional; Binary Ninja puede requerir licencia.", EngineExecution.LICENSE_REQUIRED)
+                step("format-identification", "Identificar formato y estructura", listOf("Ghidra", "Binary Ninja"), "Inspección estática adicional; Binary Ninja es opcional y puede requerir licencia.", EngineExecution.CONDITIONAL)
                 limits += "No se ejecutarán herramientas de emulación o recompilación hasta conocer el formato y la arquitectura."
             }
         }
