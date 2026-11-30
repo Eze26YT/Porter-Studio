@@ -73,6 +73,10 @@ jobs:
           print(json.dumps(report, indent=2))
           PY
 
+      - name: Restore artifact access for GitHub runner
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" /tmp/porter-ghidra-output
+
       - name: Upload Ghidra smoke-test report
         if: always()
         uses: actions/upload-artifact@v4
