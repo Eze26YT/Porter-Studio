@@ -103,6 +103,21 @@ jobs:
           recipe.write_text(source)
           print("Patched ncurses: core library only; optional terminal sources removed.")
           PY
+          # The nested gobject-introspection build asks Meson for an executable
+          # named "python", which is not guaranteed in the Ubuntu build container.
+          # Use the Python 3 executable that the Termux builder provides.
+          python3 - <<'PY'
+          from pathlib import Path
+          recipe = Path("packages/gobject-introspection/build.sh")
+          source = recipe.read_text()
+          old = '-Dpython=python'
+          new = '-Dpython=python3'
+          if source.count(old) != 1:
+              raise SystemExit("Expected exactly one gobject-introspection Python setting")
+          recipe.write_text(source.replace(old, new))
+          print("Patched gobject-introspection to use python3.")
+          PY
+
           echo "=== Effective QEMU dependencies and optional features ==="
           grep -nE 'TERMUX_PKG_DEPENDS|curses|audio-drv-list' packages/qemu-android-user-test/build.sh
           if grep -Eq 'ncurses|libspice-server|pulseaudio|--enable-curses|--audio-drv-list=pa' packages/qemu-android-user-test/build.sh; then
