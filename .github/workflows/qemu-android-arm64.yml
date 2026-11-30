@@ -2,6 +2,9 @@ name: Build QEMU Android ARM64 (experimental)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/qemu-android-arm64.yml'
 
 permissions:
   contents: read
