@@ -23,7 +23,7 @@ Linux VPS, Docker Engine + Compose plugin, a domain/subdomain with DNS A/AAAA po
    ```
 2. Create private host storage:
    ```sh
-   sudo install -d -m 0700 /srv/porter/data /srv/porter-runner
+   sudo install -d -m 0700 /srv/porter/data /srv/porter-runner\n   sudo chown 10001:10001 /srv/porter/data
    ```
    Ensure the API UID 10001 can write private data. The runner also needs access to these directories and the Docker socket. Never use mode 777.
 3. Copy and edit environment settings:
