@@ -80,7 +80,7 @@ jobs:
           TERMUX_PKG_SRCURL="https://github.com/ThomasDickey/ncurses-snapshots/archive/${_SNAPSHOT_COMMIT}.tar.gz"
           TERMUX_PKG_SHA256=ec6122c3b8ab930d1477a1dbfd90299e9f715555a98b6e6805d5ae1b0d72becd
           """ + source[end:]
-          source = source.replace('EXPECTED_VERSION="${TERMUX_PKG_VERSION[0]}"', 'EXPECTED_VERSION="${TERMUX_PKG_VERSION}"')
+          source = source.replace('TERMUX_PKG_VERSION[0]', 'TERMUX_PKG_VERSION')
           optional_lines = (
               "full-terminfo/a/{alacritty",
               "full-terminfo/f/foot",
@@ -94,7 +94,7 @@ jobs:
               line for line in source.splitlines()
               if not any(token in line for token in optional_lines)
           ) + "\n"
-          if any(token in source for token in ("TERMUX_PKG_VERSION[1]", "TERMUX_PKG_VERSION[2]", "TERMUX_PKG_VERSION[3]", "codeberg.org/dnkl/foot", "foot/foot.info")):
+          if any(token in source for token in ("TERMUX_PKG_VERSION[0]", "TERMUX_PKG_VERSION[1]", "TERMUX_PKG_VERSION[2]", "TERMUX_PKG_VERSION[3]", "codeberg.org/dnkl/foot", "foot/foot.info")):
               raise SystemExit("Optional ncurses terminal sources were not fully removed")
           recipe.write_text(source)
           print("Patched ncurses: core library only; optional terminal sources removed.")
