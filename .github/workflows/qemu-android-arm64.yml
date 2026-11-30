@@ -64,6 +64,40 @@ jobs:
           source = source.replace('--audio-drv-list=pa', '--audio-drv-list=none')
           recipe.write_text(source)
           PY
+
+          # Termux's ncurses recipe also downloads optional terminal-emulator
+          # sources (including Foot) to generate terminfo entries. Keep the
+          # ncurses library but omit those unrelated optional sources.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          recipe = Path("packages/ncurses/build.sh")
+          source = recipe.read_text()
+          start = source.index("TERMUX_PKG_VERSION=(")
+          end = source.index("TERMUX_PKG_AUTO_UPDATE=false", start)
+          source = source[:start] + """TERMUX_PKG_VERSION="6.5.20240831"
+          TERMUX_PKG_REVISION=2
+          TERMUX_PKG_SRCURL="https://github.com/ThomasDickey/ncurses-snapshots/archive/${_SNAPSHOT_COMMIT}.tar.gz"
+          TERMUX_PKG_SHA256=ec6122c3b8ab930d1477a1dbfd90299e9f715555a98b6e6805d5ae1b0d72becd
+          """ + source[end:]
+          optional_lines = (
+              "full-terminfo/a/{alacritty",
+              "full-terminfo/f/foot",
+              "rxvt-unicode-${TERMUX_PKG_VERSION[1]}",
+              "kitty-${TERMUX_PKG_VERSION[2]}",
+              "alacritty-${TERMUX_PKG_VERSION[3]}",
+              "foot/foot.info",
+              "TERMUX_PKG_SRCDIR/foot",
+          )
+          source = "\n".join(
+              line for line in source.splitlines()
+              if not any(token in line for token in optional_lines)
+          ) + "\n"
+          if "TERMUX_PKG_VERSION[" in source or "codeberg.org/dnkl/foot" in source:
+              raise SystemExit("Optional ncurses terminal sources were not fully removed")
+          recipe.write_text(source)
+          print("Patched ncurses: core library only; optional terminal sources removed.")
+          PY
           echo "=== Effective QEMU dependencies and optional features ==="
           grep -nE 'TERMUX_PKG_DEPENDS|curses|audio-drv-list' packages/qemu-android-user-test/build.sh
           if grep -Eq 'ncurses|libspice-server|pulseaudio|--enable-curses|--audio-drv-list=pa' packages/qemu-android-user-test/build.sh; then
