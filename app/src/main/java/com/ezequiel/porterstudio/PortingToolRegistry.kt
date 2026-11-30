@@ -19,7 +19,7 @@ internal data class PortingTool(
 
 internal object PortingToolRegistry {
     val tools: List<PortingTool> = listOf(
-        PortingTool("Ghidra", "Desensamblado, decompilación y análisis de binarios", ToolMode.ANALYSIS, ToolAvailability.MANUAL, "Windows / Linux / macOS", "Todavía no está instalado ni conectado a un worker. La integración headless requiere provisionar Ghidra y su JDK compatible."),
+        PortingTool("Ghidra", "Ingeniería inversa estática: funciones, decompilación C, cadenas, símbolos y memoria", ToolMode.ANALYSIS, ToolAvailability.CLOUD_RUNNER, "Runner Linux aislado (resultado visible en Android)", "El adaptador headless y el informe estructurado están implementados. Requiere desplegar el servicio/runner; no ejecuta el archivo ni crea APK."),
         PortingTool("JADX", "Analizar y recuperar código legible de APK/DEX", ToolMode.ANALYSIS, ToolAvailability.CLOUD_RUNNER, "Android / Java", "El perfil reverse_engineering descarga JADX; todavía falta un adaptador conectado a los jobs."),
         PortingTool("Apktool", "Decodificar recursos y reconstruir APK", ToolMode.PORT, ToolAvailability.CLOUD_RUNNER, "Android APK", "El perfil reverse_engineering descarga Apktool; todavía falta un adaptador conectado a los jobs."),
         PortingTool("Android SDK + NDK", "Compilar aplicaciones y bibliotecas nativas para Android", ToolMode.BUILD, ToolAvailability.CLOUD_RUNNER, "Android ARM / ARM64 / x86", "Herramientas de compilación, no un convertidor automático; no hay pipeline de APK conectado al backend."),
