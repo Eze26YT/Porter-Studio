@@ -311,7 +311,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private var lastSelectedUriString: String? = null\n\n
+    private var lastSelectedUriString: String? = null
+
+
     private fun configureBackend() {
         val prefs = getSharedPreferences("porter_backend", MODE_PRIVATE)
         val urlField = EditText(this).apply {
