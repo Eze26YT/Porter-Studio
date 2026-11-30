@@ -491,11 +491,87 @@ class MainActivity : Activity() {
             }
     }
 
-    private fun hideEngineInternals(text: String): String =
-        text.replace("Ghidra Headless", "Motor de análisis")
+    private fun hideEngineInternals(text: String): String {
+        val safeText = text
+            .replace("Ghidra Headless", "Motor de análisis")
             .replace("Ghidra", "Motor de análisis")
             .replace("Docker", "sistema aislado")
             .replace("runner", "motor de procesamiento")
+        return try {
+            val root = org.json.JSONObject(safeText)
+            val reverse = root.optJSONObject("reverse_engineering") ?: return safeText
+            val program = reverse.optJSONObject("program") ?: org.json.JSONObject()
+            val summary = reverse.optJSONObject("summary") ?: org.json.JSONObject()
+            val functions = reverse.optJSONArray("functions")
+            val strings = reverse.optJSONArray("strings")
+            val blocks = reverse.optJSONArray("memory_blocks")
+            val symbols = reverse.optJSONArray("symbols")
+            buildString {
+                appendLine("ANÁLISIS DE INGENIERÍA INVERSA")
+                appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+                appendLine("Formato: " + program.optString("format", "No identificado"))
+                appendLine("Lenguaje/arquitectura: " + program.optString("language", "No disponible"))
+                appendLine("Compilador: " + program.optString("compiler", "No disponible"))
+                appendLine("Funciones detectadas: " + summary.optInt("function_count", 0))
+                appendLine("Bloques de memoria: " + summary.optInt("memory_block_count", 0))
+                appendLine()
+                appendLine("FUNCIONES")
+                val count = functions?.length() ?: 0
+                for (i in 0 until minOf(count, 30)) {
+                    val fn = functions?.optJSONObject(i) ?: continue
+                    appendLine("${fn.optString("entry")} · ${fn.optString("name")}")
+                    appendLine("  ${fn.optString("signature")}")
+                }
+                if (count > 30) appendLine("… y ${count - 30} funciones adicionales en el informe.")
+                appendLine()
+                appendLine("CADENAS DETECTADAS")
+                val stringCount = strings?.length() ?: 0
+                for (i in 0 until minOf(stringCount, 40)) {
+                    val item = strings?.optJSONObject(i) ?: continue
+                    appendLine("${item.optString("address")}: ${item.optString("value")}")
+                }
+                if (stringCount > 40) appendLine("… y ${stringCount - 40} cadenas adicionales.")
+                appendLine()
+                appendLine("BLOQUES DE MEMORIA")
+                val blockCount = blocks?.length() ?: 0
+                for (i in 0 until minOf(blockCount, 20)) {
+                    val block = blocks?.optJSONObject(i) ?: continue
+                    val flags = buildString {
+                        if (block.optBoolean("read")) append("R")
+                        if (block.optBoolean("write")) append("W")
+                        if (block.optBoolean("execute")) append("X")
+                    }
+                    appendLine("${block.optString("name")} · ${block.optString("start")}–${block.optString("end")} · ${block.optLong("size")} bytes · $flags")
+                }
+                appendLine()
+                appendLine("PSEUDOCÓDIGO DECOMPILADO (MUESTRA)")
+                var shown = 0
+                for (i in 0 until minOf(count, 10)) {
+                    val fn = functions?.optJSONObject(i) ?: continue
+                    val code = fn.optString("decompiled")
+                    if (code.isBlank()) continue
+                    appendLine("---- ${fn.optString("name")} ----")
+                    appendLine(code.take(1200))
+                    if (code.length > 1200) appendLine("[Fragmento recortado en la vista]")
+                    appendLine()
+                    shown++
+                }
+                if (shown == 0) appendLine("No se generó pseudocódigo en la muestra.")
+                appendLine("SÍMBOLOS")
+                val symbolCount = symbols?.length() ?: 0
+                for (i in 0 until minOf(symbolCount, 25)) {
+                    val item = symbols?.optJSONObject(i) ?: continue
+                    appendLine("${item.optString("address")} · ${item.optString("type")} · ${item.optString("name")}")
+                }
+                if (symbolCount > 25) appendLine("… y ${symbolCount - 25} símbolos adicionales.")
+                appendLine()
+                appendLine("Este informe es un análisis estático. No genera un APK ni garantiza que el binario sea portable.")
+            }
+        } catch (_: Exception) {
+            safeText
+        }
+    }
+
 
     private fun queryName(uri: Uri): String {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
