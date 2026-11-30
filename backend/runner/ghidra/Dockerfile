@@ -1,5 +1,5 @@
 # Builds from the pinned official Ghidra 12.2 archive; checksum verification is mandatory.
-FROM eclipse-temurin:25-jre
+FROM eclipse-temurin:25-jdk
 
 ARG GHIDRA_VERSION=12.2
 ARG GHIDRA_ARCHIVE_URL=https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip
