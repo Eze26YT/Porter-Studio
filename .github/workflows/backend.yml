@@ -33,5 +33,7 @@ jobs:
         run: pip install -r requirements.txt
       - name: Compile Python modules
         run: python -m compileall -q app
+      - name: Validate Docker Compose deployment configuration
+        run: docker compose --env-file .env.deploy.example -f compose.yaml config --quiet
       - name: Run API tests
         run: python -m pytest -q
