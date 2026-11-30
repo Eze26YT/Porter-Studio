@@ -2,9 +2,10 @@
 # docker build --build-arg GHIDRA_ARCHIVE_URL=... --build-arg GHIDRA_SHA256=... .
 FROM eclipse-temurin:25-jre
 
-ARG GHIDRA_ARCHIVE_URL
-ARG GHIDRA_SHA256
-ENV GHIDRA_HOME=/opt/ghidra
+ARG GHIDRA_VERSION=12.2
+ARG GHIDRA_ARCHIVE_URL=https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip
+ARG GHIDRA_SHA256=2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67
+ENV GHIDRA_HOME=/opt/ghidra GHIDRA_VERSION=${GHIDRA_VERSION}
 WORKDIR /opt/porter
 
 RUN apt-get update \
