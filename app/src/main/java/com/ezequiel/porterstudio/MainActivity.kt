@@ -395,7 +395,7 @@ class MainActivity : Activity() {
             }
         }.start()
     }
-\n    private fun queryName(uri: Uri): String {
+    private fun queryName(uri: Uri): String {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) return c.getString(0) ?: "archivo"
         }
