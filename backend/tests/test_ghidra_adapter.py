@@ -37,7 +37,7 @@ def test_runs_headless_with_fixed_args_and_writes_report(tmp_path, monkeypatch):
     assert captured["kwargs"]["timeout"] == 1920
     assert "-import" in captured["command"]
     assert "-max-cpu" in captured["command"]
-    assert captured["kwargs"]["shell"] if "shell" in captured["kwargs"] else True
+    assert captured["kwargs"].get("shell", False) is False
     assert json.loads((output / "report.json").read_text())["status"] == "COMPLETED"
     assert (output / "stdout.log").read_text() == "analysis complete"
 
