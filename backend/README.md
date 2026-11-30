@@ -28,7 +28,7 @@ The `/health` endpoint is public. All `/v1/*` endpoints require a valid RS256/ES
 3. `POST /v1/jobs` with `Idempotency-Key`, upload ID, matching SHA-256 and a bounded allowlisted plan. A job with `static-analysis` and an ELF/PE format is queued for Ghidra; unsupported plans remain `BLOCKED`.
 4. Poll `GET /v1/jobs/{job_id}`, read `/events?after=0`, or cancel with `POST /v1/jobs/{job_id}/cancel`.
 
-The API currently uses local private disk and SQLite for development. The worker uses the shared SQLite database and storage in this prototype. Production deployment must replace these with private object storage and managed PostgreSQL, add a durable queue, rate limits, operational monitoring, backup/retention policies, and a separately isolated runner fleet before accepting public uploads. See [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) before attempting a test deployment.
+The API currently uses local private disk and SQLite for development. The worker uses the shared SQLite database and storage in this prototype. Production deployment must replace these with private object storage and managed PostgreSQL, add a durable queue, rate limits, operational monitoring, backup/retention policies, and a separately isolated runner fleet before accepting public uploads. See [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) and [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) before attempting a test deployment. A Compose stack, Caddy TLS proxy, API container, and isolated runner container are provided in [compose.yaml](compose.yaml).
 
 ## Security notes
 
@@ -43,3 +43,8 @@ The API currently uses local private disk and SQLite for development. The worker
 ## Android client status
 
 The Android app contains an HTTP client for the health check, authenticated upload, job creation, polling, and report retrieval. The backend has not yet been deployed to a reachable HTTPS server, so a live phone-to-runner end-to-end test is pending. See the deployment checklist.
+
+
+## VPS deployment scaffolding
+
+A prototype Compose deployment is now provided: `backend/compose.yaml`, `backend/Caddyfile`, `backend/Dockerfile.runner`, and `backend/.env.deploy.example`. Follow [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). This is still a private test setup only; Docker socket access on the runner is host-root equivalent and SQLite/local storage are not production infrastructure.
