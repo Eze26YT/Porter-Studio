@@ -79,7 +79,7 @@ jobs:
             exit 1
           fi
           find qemu-runtime/root -type f -path '*/bin/qemu-*' -print | sort | tee qemu-runtime/metadata/qemu-binaries.txt
-          if ! grep -q '/qemu-x86_64 qemu-runtime/metadata/qemu-binaries.txt; then
+          if ! grep -Fq '/qemu-x86_64' qemu-runtime/metadata/qemu-binaries.txt; then
             echo "::error::qemu-x86_64 was not found in the extracted package set."
             exit 1
           fi
