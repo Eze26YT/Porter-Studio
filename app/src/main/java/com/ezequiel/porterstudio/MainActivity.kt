@@ -25,6 +25,8 @@ class MainActivity : Activity() {
     private lateinit var progressTitle: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var progressDetails: TextView
+    private lateinit var reverseEngineeringButton: Button
+    private var reverseEngineeringData: org.json.JSONObject? = null
     private lateinit var chooseButton: Button
     private lateinit var extractButton: Button
     private lateinit var compatibilityButton: Button
@@ -129,6 +131,12 @@ class MainActivity : Activity() {
         progressPanel.addView(progressBar, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(12) })
         progressPanel.addView(progressDetails)
         content.addView(progressPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        reverseEngineeringButton = Button(this).apply {
+            text = "VER INFORME DE INGENIERÍA INVERSA"
+            visibility = View.GONE
+            setOnClickListener { showReverseEngineeringReport() }
+        }
+        content.addView(reverseEngineeringButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         portButton = Button(this).apply {
             text = "PORTEAR"
             visibility = View.GONE
@@ -419,9 +427,13 @@ class MainActivity : Activity() {
                 )
                 activeBackendJobId = result.jobId
                 runOnUiThread {
-                    updatePortingProgress("Estado: ${result.state}\\nProgreso confirmado: 100%\\n${result.message}")
-                    report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO FINALIZADO\\n\\nID: ${result.jobId}\\nEstado: ${friendlyState(result.state)}\\n\\n${hideEngineInternals(result.message)}" +
-                        (result.report?.let { "\\n\\nINFORME TÉCNICO\\n\\n${hideEngineInternals(it)}" } ?: "")
+                    val finalPercent = if (result.state in setOf("COMPLETED", "NEEDS_INPUT")) 100 else 0
+                    updatePortingProgress("Estado: ${result.state}\\nProgreso confirmado: ${finalPercent}%\\n${result.message}")
+                    reverseEngineeringData = parseReverseEngineeringReport(result.report)
+                    reverseEngineeringButton.visibility = if (reverseEngineeringData != null) View.VISIBLE else View.GONE
+                    val reportSummary = result.report?.let { summarizeReverseEngineering(it) } ?: ""
+                    report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO\\n\\nID: ${result.jobId}\\nEstado: ${friendlyState(result.state)}\\n\\n${hideEngineInternals(result.message)}" +
+                        (reportSummary.takeIf { it.isNotBlank() }?.let { "\\n\\n${it}" } ?: "")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -574,6 +586,116 @@ class MainActivity : Activity() {
         }
     }
 
+
+    private fun parseReverseEngineeringReport(raw: String?): org.json.JSONObject? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            val outer = org.json.JSONObject(raw)
+            val reverse = outer.optJSONObject("reverse_engineering")
+            if (reverse == null || reverse.optJSONObject("summary") == null) null else reverse
+        } catch (_: Exception) { null }
+    }
+
+    private fun summarizeReverseEngineering(raw: String): String {
+        val data = parseReverseEngineeringReport(raw) ?: return ""
+        val program = data.optJSONObject("program") ?: org.json.JSONObject()
+        val summary = data.optJSONObject("summary") ?: org.json.JSONObject()
+        return buildString {
+            appendLine("RESUMEN DE INGENIERÍA INVERSA")
+            appendLine("Formato: " + program.optString("format", "No identificado"))
+            appendLine("Lenguaje: " + program.optString("language", "No identificado"))
+            appendLine("Compilador: " + program.optString("compiler", "No identificado"))
+            appendLine("Funciones: " + summary.optInt("function_count", 0))
+            appendLine("Bloques de memoria: " + summary.optInt("memory_block_count", 0))
+            appendLine()
+            appendLine("Informe detallado disponible en el botón de ingeniería inversa.")
+            appendLine("Análisis estático: no ejecuta el archivo ni crea un APK.")
+        }
+    }
+
+    private fun showReverseEngineeringReport() {
+        val data = reverseEngineeringData ?: return
+        val sections = arrayOf("Resumen", "Funciones / decompilado", "Cadenas", "Símbolos", "Memoria")
+        AlertDialog.Builder(this)
+            .setTitle("Informe de ingeniería inversa")
+            .setItems(sections) { _, which ->
+                val output = when (which) {
+                    0 -> {
+                        val p = data.optJSONObject("program") ?: org.json.JSONObject()
+                        val s = data.optJSONObject("summary") ?: org.json.JSONObject()
+                        buildString {
+                            appendLine("PROGRAMA")
+                            appendLine("Nombre: " + p.optString("name", "N/D"))
+                            appendLine("Formato: " + p.optString("format", "N/D"))
+                            appendLine("Lenguaje: " + p.optString("language", "N/D"))
+                            appendLine("Compilador: " + p.optString("compiler", "N/D"))
+                            appendLine()
+                            appendLine("Funciones totales: " + s.optInt("function_count", 0))
+                            appendLine("Bloques de memoria: " + s.optInt("memory_block_count", 0))
+                            appendLine("Funciones incluidas: " + (data.optJSONArray("functions")?.length() ?: 0))
+                            appendLine("Cadenas incluidas: " + (data.optJSONArray("strings")?.length() ?: 0))
+                            appendLine("Símbolos incluidos: " + (data.optJSONArray("symbols")?.length() ?: 0))
+                            appendLine()
+                            appendLine("LÍMITES: hasta 250 funciones, 250 cadenas, 500 símbolos y 10 funciones decompiladas.")
+                        }
+                    }
+                    1 -> formatReportArray(data.optJSONArray("functions")) { item ->
+                        buildString {
+                            appendLine(item.optString("name", "Función"))
+                            appendLine("Dirección: " + item.optString("entry", "N/D"))
+                            appendLine("Firma: " + item.optString("signature", "N/D"))
+                            appendLine("Direcciones en el cuerpo: " + item.optInt("body_address_count", 0))
+                            val code = item.optString("decompiled", "")
+                            if (code.isNotBlank()) { appendLine(); appendLine("CÓDIGO DECOMPILADO:"); appendLine(code) }
+                            else appendLine("Decompilado no disponible.")
+                        }
+                    }
+                    2 -> formatReportArray(data.optJSONArray("strings")) { item ->
+                        item.optString("address", "?") + "  •  " + item.optString("value", "")
+                    }
+                    3 -> formatReportArray(data.optJSONArray("symbols")) { item ->
+                        item.optString("address", "?") + "  •  " + item.optString("type", "") + "  •  " + item.optString("name", "")
+                    }
+                    else -> formatReportArray(data.optJSONArray("memory_blocks")) { item ->
+                        buildString {
+                            append(item.optString("name", "Bloque"))
+                            appendLine()
+                            append(item.optString("start", "?") + " – " + item.optString("end", "?"))
+                            appendLine()
+                            append("Bytes: " + item.optLong("size", 0))
+                            append("  R:" + item.optBoolean("read") + " W:" + item.optBoolean("write") + " X:" + item.optBoolean("execute"))
+                        }
+                    }
+                }
+                showReportSection(sections[which], output)
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun formatReportArray(array: org.json.JSONArray?, format: (org.json.JSONObject) -> String): String {
+        if (array == null || array.length() == 0) return "No hay datos en esta sección."
+        return buildString {
+            appendLine("Elementos: " + array.length())
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                appendLine("--------------------------------")
+                appendLine(format(item))
+                appendLine()
+            }
+        }
+    }
+
+    private fun showReportSection(title: String, text: String) {
+        val content = TextView(this).apply {
+            text = text
+            textSize = 13f
+            setTextIsSelectable(true)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val scroll = ScrollView(this).apply { addView(content) }
+        AlertDialog.Builder(this).setTitle(title).setView(scroll).setPositiveButton("Cerrar", null).show()
+    }
 
     private fun queryName(uri: Uri): String {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
