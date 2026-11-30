@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.graphics.Typeface
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -21,6 +22,9 @@ class MainActivity : Activity() {
     private lateinit var compatibilityButton: Button
     private lateinit var elfButton: Button
     private lateinit var qemuButton: Button
+    private lateinit var portButton: Button
+    private var lastPortingInput: PortingInput? = null
+    private var lastAnalysisReport: String = ""
     private var archiveUri: Uri? = null
     private var archiveName: String = "archivo"
     private val accent = 0xFF55D6BE.toInt()
@@ -87,6 +91,12 @@ class MainActivity : Activity() {
         qemuButton = Button(this).apply { text = "QEMU · PERFIL DE EMULACIÓN"; setOnClickListener { openQemuPicker() } }
         content.addView(qemuButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         content.addView(report, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        portButton = Button(this).apply {
+            text = "PORTEAR"
+            visibility = View.GONE
+            setOnClickListener { preparePortingRoute() }
+        }
+        content.addView(portButton, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(14) })
         content.addView(footer)
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -207,6 +217,15 @@ class MainActivity : Activity() {
             val bytes = contentResolver.openInputStream(uri)?.use { readHeader(it, 65536) }
                 ?: throw IllegalStateException("Android no permitió leer el archivo.")
             val result = FileAnalyzer.inspect(name, bytes)
+            lastPortingInput = PortingInput(
+                fileName = name,
+                detectedFormat = result.format,
+                architecture = result.architecture,
+                hasSourceCode = false
+            )
+            portButton.visibility = View.VISIBLE
+            portButton.isEnabled = true
+            portButton.text = "PORTEAR"
             val isoDetails = if (result.format.startsWith("Imagen de disco ISO")) {
                 try { "\n\n" + IsoInspector.inspect(uri, contentResolver) }
                 catch (isoError: Exception) { "\n\nISO INSPECTOR\nNo se pudo examinar el contenido: " + (isoError.message ?: "error de lectura") }
@@ -215,7 +234,7 @@ class MainActivity : Activity() {
                 try { "\n\n" + XexInspector.inspect(uri, contentResolver) }
                 catch (xexError: Exception) { "\n\nXEX INSPECTOR\nNo se pudo examinar la cabecera: " + (xexError.message ?: "error de lectura") }
             } else ""
-            report.text = buildString {
+            lastAnalysisReport = buildString {
                 appendLine("INFORME DE ANÁLISIS")
                 appendLine("━━━━━━━━━━━━━━━━━━━━")
                 appendLine("Archivo: " + name)
@@ -239,11 +258,54 @@ class MainActivity : Activity() {
                 append(isoDetails)
                 append(xexDetails)
             }
+            report.text = lastAnalysisReport
         } catch (e: Exception) {
+            lastPortingInput = null
+            portButton.visibility = View.GONE
             report.text = "NO SE PUDO ANALIZAR\n\n" + (e.message ?: "Error de lectura desconocido.") +
                 "\n\nProbá seleccionar el archivo desde el almacenamiento del dispositivo."
         } finally {
             chooseButton.isEnabled = true
+        }
+    }
+
+
+    /**
+     * Builds the automatic route from the analyzed file. This is deliberately
+     * not presented as an executed port: the authenticated cloud runner and
+     * engine adapters are not connected yet.
+     */
+    private fun preparePortingRoute() {
+        val input = lastPortingInput ?: run {
+            report.text = "Primero seleccioná y analizá un archivo."
+            portButton.visibility = View.GONE
+            return
+        }
+        portButton.isEnabled = false
+        portButton.text = "PREPARANDO RUTA…"
+        try {
+            val plan = PortingOrchestrator.createPlan(input)
+            val job = PortingOrchestrator.newJob(plan)
+            report.text = buildString {
+                append(lastAnalysisReport)
+                appendLine()
+                appendLine()
+                appendLine("━━━━━━━━━━━━━━━━━━━━")
+                appendLine(plan.asReport())
+                appendLine()
+                appendLine("ESTADO DEL TRABAJO")
+                appendLine("ID: ${job.id}")
+                appendLine("Estado: ${job.state}")
+                appendLine("Progreso de ejecución: todavía no iniciado")
+                appendLine()
+                appendLine("SIGUIENTE PASO")
+                appendLine("La ruta automática está preparada. Para ejecutar las herramientas y generar un APK hace falta conectar el servicio cloud autenticado. Porter Studio no marcará etapas como completadas ni mostrará progreso ficticio.")
+            }
+        } catch (e: Exception) {
+            report.text = "NO SE PUDO PREPARAR LA RUTA\n\n" + (e.message ?: "Error desconocido.")
+        } finally {
+            portButton.isEnabled = true
+            portButton.text = "PORTEAR"
         }
     }
 
