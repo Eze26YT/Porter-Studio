@@ -146,6 +146,19 @@ jobs:
           print("Patched GLib: disabled GIR generation and removed nested gobject-introspection build.")
           PY
 
+          # xcb-proto hardcodes the target Python for a configure-time probe.
+          # Use the runner native Python: xcb-proto only generates XML data.
+          python3 - <<'PY'
+          from pathlib import Path
+          recipe = Path("packages/xcb-proto/build.sh")
+          source = recipe.read_text()
+          old = "PYTHON=python${TERMUX_PYTHON_VERSION}"
+          new = "PYTHON=/usr/bin/python3"
+          if old not in source:
+              raise SystemExit("Could not find xcb-proto target-Python override")
+          recipe.write_text(source.replace(old, new, 1))
+          print("Patched xcb-proto to use the native host Python 3 interpreter.")
+          PY
           echo "=== Effective QEMU dependencies and optional features ==="
           grep -nE 'TERMUX_PKG_DEPENDS|curses|audio-drv-list' packages/qemu-android-user-test/build.sh
           if grep -Eq 'ncurses|libspice-server|pulseaudio|--enable-curses|--audio-drv-list=pa' packages/qemu-android-user-test/build.sh; then
