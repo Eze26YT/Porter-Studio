@@ -275,7 +275,7 @@ def create_job(
         )
         db.execute(
             "INSERT INTO events(job_id, owner, event_type, payload_json, created_at) VALUES (?, ?, ?, ?, ?)",
-            (job_id, owner, "JOB_BLOCKED", __import__("json").dumps({"message": message}), now),
+            (job_id, owner, ("JOB_QUEUED" if state == "QUEUED" else "JOB_BLOCKED"), __import__("json").dumps({"message": message}), now),
         )
         return job_response(db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone())
 
