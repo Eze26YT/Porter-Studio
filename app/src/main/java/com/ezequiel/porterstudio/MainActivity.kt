@@ -90,7 +90,7 @@ class MainActivity : Activity() {
         content.addView(extractButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         compatibilityButton = Button(this).apply { text = "MOTORES DE COMPATIBILIDAD"; setOnClickListener { openCompatibilityTools() } }
         content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val backendButton = Button(this).apply { text = "CONECTAR BACKEND REMOTO"; setOnClickListener { configureBackend() } }
+        val backendButton = Button(this).apply { text = "CONFIGURAR SERVICIO DE PORTER STUDIO"; setOnClickListener { configureBackend() } }
         content.addView(backendButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
@@ -298,7 +298,7 @@ class MainActivity : Activity() {
         try {
             val plan = PortingOrchestrator.createPlan(input)
             val job = PortingOrchestrator.newJob(plan)
-            report.text = lastAnalysisReport + "\\n\\n" + plan.asReport() + "\\n\\nListo para enviar al backend autenticado."
+            report.text = lastAnalysisReport + "\\n\\n" + plan.asReport() + "\\n\\nTu proyecto está listo para enviarse al servicio de porteo."
             if (backendBaseUrl.isNotBlank() && backendToken.isNotBlank()) {
                 submitRemoteJob(input, plan)
             } else {
@@ -331,14 +331,14 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
             addView(TextView(this@MainActivity).apply {
-                text = "El servidor debe estar desplegado con autenticación OIDC y un runner Ghidra. La URL se guarda; el token se mantiene solo en memoria y no se persiste."
+                text = "Configurá el servicio de porteo seguro. La dirección se guarda en el dispositivo; la credencial se mantiene solo durante esta sesión."
                 setTextColor(0xFF334455.toInt())
             })
             addView(urlField)
             addView(tokenField)
         }
         AlertDialog.Builder(this)
-            .setTitle("Backend remoto")
+            .setTitle("Servicio de Porter Studio")
             .setView(panel)
             .setPositiveButton("Conectar") { _, _ ->
                 val base = urlField.text.toString().trim().trimEnd('/')
@@ -354,13 +354,13 @@ class MainActivity : Activity() {
                 backendBaseUrl = base
                 backendToken = token
                 prefs.edit().putString("base_url", base).apply()
-                report.text = "Backend configurado en esta sesión. Comprobando conexión…"
+                report.text = "Servicio configurado. Comprobando disponibilidad…"
                 Thread {
                     try {
                         val response = BackendPortClient.health(base)
-                        runOnUiThread { report.text = "BACKEND CONECTADO\\n\\n$response\\n\\nToken guardado solo en memoria." }
+                        runOnUiThread { report.text = "SERVICIO DISPONIBLE\\n\\nPorter Studio pudo comunicarse con el servicio. La credencial se mantiene solo en memoria." }
                     } catch (e: Exception) {
-                        runOnUiThread { report.text = "NO SE PUDO CONECTAR\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nRevisá URL, HTTPS, autenticación y que el servidor esté desplegado." }
+                        runOnUiThread { report.text = "NO SE PUDO CONECTAR\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nRevisá la conexión e intentá nuevamente más tarde." }
                     }
                 }.start()
             }
@@ -371,7 +371,7 @@ class MainActivity : Activity() {
     private fun submitRemoteJob(input: PortingInput, plan: PortingPlan) {
         portButton.isEnabled = false
         portButton.text = "ENVIANDO ARCHIVO…"
-        report.text = lastAnalysisReport + "\\n\\nSUBIENDO ARCHIVO AL BACKEND…\\nNo cierres Porter Studio."
+        report.text = lastAnalysisReport + "\\n\\nPREPARANDO TU PROYECTO…\\nNo cierres Porter Studio."
         Thread {
             try {
                 val result = BackendPortClient.submitAndWait(
@@ -381,15 +381,15 @@ class MainActivity : Activity() {
                     architecture = input.architecture, routeName = plan.routeName,
                     stepIds = plan.steps.map { it.id }.filter { it in BackendPortClient.allowedSteps },
                     contentResolver = contentResolver,
-                    onStatus = { status -> runOnUiThread { report.text = lastAnalysisReport + "\\n\\nTRABAJO REMOTO\\n\\n$status" } }
+                    onStatus = { status -> runOnUiThread { report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO\\n\\n$status" } }
                 )
                 activeBackendJobId = result.jobId
                 runOnUiThread {
-                    report.text = lastAnalysisReport + "\\n\\nTRABAJO REMOTO FINALIZADO\\n\\nID: ${result.jobId}\\nEstado: ${result.state}\\n\\n${result.message}" +
-                        (result.report?.let { "\\n\\nINFORME GHIDRA\\n\\n$it" } ?: "")
+                    report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO FINALIZADO\\n\\nID: ${result.jobId}\\nEstado: ${result.state}\\n\\n${result.message}" +
+                        (result.report?.let { "\\n\\nINFORME TÉCNICO\\n\\n$it" } ?: "")
                 }
             } catch (e: Exception) {
-                runOnUiThread { report.text = lastAnalysisReport + "\\n\\nENVÍO REMOTO FALLIDO\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nPodés configurar el backend o volver a intentar PORTEAR." }
+                runOnUiThread { report.text = lastAnalysisReport + "\\n\\nNO SE PUDO INICIAR EL PROCESO\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nPodés configurar el backend o volver a intentar PORTEAR." }
             } finally {
                 runOnUiThread { portButton.isEnabled = true; portButton.text = "PORTEAR" }
             }
