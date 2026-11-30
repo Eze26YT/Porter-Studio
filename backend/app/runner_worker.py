@@ -11,7 +11,7 @@ from pathlib import Path
 from app.main import connect, iso, owner_hash
 
 POLL_SECONDS = float(os.getenv("PORTER_RUNNER_POLL_SECONDS", "3"))
-IMAGE = os.getenv("PORTER_GHIDRA_IMAGE", "porter-ghidra-worker")
+IMAGE = os.getenv("PORTER_GHIDRA_IMAGE", "porter-ghidra-worker:12.2-pinned")
 WORK_ROOT = Path(os.getenv("PORTER_RUNNER_WORK_DIR", "/var/lib/porter-runner")).resolve()
 MAX_JOB_SECONDS = int(os.getenv("PORTER_GHIDRA_TIMEOUT_SECONDS", "1200"))
 
