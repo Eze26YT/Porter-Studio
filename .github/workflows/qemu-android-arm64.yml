@@ -127,7 +127,7 @@ jobs:
           source = recipe.read_text()
           source = source.replace("TERMUX_PKG_DISABLE_GIR=false", "TERMUX_PKG_DISABLE_GIR=true", 1)
           source = source.replace("-Dintrospection=enabled", "-Dintrospection=disabled", 1)
-          marker = "\t# Running a subshell to not mess with variables\n\t(\n\t\t# Building \`gobject-introspection\` and installing it to temporary directory"
+          marker = "\t# Running a subshell to not mess with variables\n\t(\n\t\t# Building `gobject-introspection` and installing it to temporary directory"
           start = source.find(marker)
           if start < 0:
               raise SystemExit("Could not locate GLib nested gobject-introspection build block")
