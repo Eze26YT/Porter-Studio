@@ -2,6 +2,7 @@
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Program;
 import ghidra.program.model.listing.FunctionIterator;
 import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.DataIterator;
