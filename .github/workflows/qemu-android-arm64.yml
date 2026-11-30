@@ -49,6 +49,11 @@ jobs:
           done
           mkdir -p packages/qemu-android-user-test
           cp -a ../qemu-android-recipe/qemu-android-user-test/. packages/qemu-android-user-test/
+          # linux-user binaries do not need QEMU's optional curses UI.
+          # Dropping ncurses avoids unrelated terminal-emulator source downloads.
+          sed -i 's/, ncurses,/,/' packages/qemu-android-user-test/build.sh
+          sed -i 's/--enable-curses/--disable-curses/' packages/qemu-android-user-test/build.sh
+          grep -nE 'TERMUX_PKG_DEPENDS|curses' packages/qemu-android-user-test/build.sh
 
       - name: Install Android SDK and NDK, then build QEMU
         working-directory: termux-packages
