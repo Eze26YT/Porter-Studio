@@ -95,7 +95,7 @@ jobs:
               if not any(token in line for token in optional_lines)
               and not re.search(r"TERMUX_PKG_VERSION\[\d+\]", line)
           ) + "\n"
-          remaining = [line for line in source.splitlines() if any(token in line for token in ("codeberg.org/dnkl/foot", "foot/foot.info", "TERMUX_PKG_VERSION["))]
+          remaining = [line for line in source.splitlines() if not line.lstrip().startswith("#") and any(token in line for token in ("codeberg.org/dnkl/foot", "foot/foot.info", "TERMUX_PKG_VERSION["))]
           if remaining:
               print("Unexpected ncurses optional-source references:")
               print("\n".join(remaining))
