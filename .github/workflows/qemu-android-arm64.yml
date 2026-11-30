@@ -118,6 +118,30 @@ jobs:
           print("Patched gobject-introspection to use python3.")
           PY
 
+          # GLib's default Termux recipe builds gobject-introspection as a
+          # nested host tool. QEMU linux-user only needs the GLib runtime library;
+          # disable GIR generation and skip that unnecessary nested build.
+          python3 - <<'PY'
+          from pathlib import Path
+          recipe = Path("packages/glib/build.sh")
+          source = recipe.read_text()
+          source = source.replace("TERMUX_PKG_DISABLE_GIR=false", "TERMUX_PKG_DISABLE_GIR=true", 1)
+          source = source.replace("-Dintrospection=enabled", "-Dintrospection=disabled", 1)
+          marker = "\\t# Running a subshell to not mess with variables\\n\\t(\\n\\t\\t# Building `gobject-introspection` and installing it to temporary directory"
+          start = source.find(marker)
+          if start < 0:
+              raise SystemExit("Could not locate GLib nested gobject-introspection build block")
+          end_marker = "\\n\\t)\\n\\t\\n\\t# Place the GIR files inside the root of the GIR directory (gir/.) of the package"
+          end = source.find(end_marker, start)
+          if end < 0:
+              raise SystemExit("Could not locate end of GLib nested gobject-introspection build block")
+          source = source[:start] + "\\t# GIR generation is disabled for this QEMU-only runtime build.\\n" + source[end + len("\\n\\t)"):]
+          recipe.write_text(source)
+          if "TERMUX_PKG_DISABLE_GIR=true" not in source or "Building `gobject-introspection`" in source:
+              raise SystemExit("GLib GIR disable patch validation failed")
+          print("Patched GLib: disabled GIR generation and removed nested gobject-introspection build.")
+          PY
+
           echo "=== Effective QEMU dependencies and optional features ==="
           grep -nE 'TERMUX_PKG_DEPENDS|curses|audio-drv-list' packages/qemu-android-user-test/build.sh
           if grep -Eq 'ncurses|libspice-server|pulseaudio|--enable-curses|--audio-drv-list=pa' packages/qemu-android-user-test/build.sh; then
