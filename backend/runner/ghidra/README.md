@@ -48,3 +48,19 @@ A successful process exit means Ghidra completed its headless import/analysis co
 - The adapter does not execute the target program.
 - Ghidra itself parses attacker-controlled binary formats; run only in a disposable, unprivileged, network-isolated container with resource limits.
 - This image is not yet connected to the API's job queue. API jobs remain `BLOCKED` until a separately authenticated worker dispatcher, queue, event channel, and artifact storage are implemented.
+
+## Reverse-engineering report
+
+The image also runs `PorterReport.java` after Ghidra's analysis. It writes
+`reverse_engineering.json` containing the detected program format/language/compiler,
+memory-block ranges and permissions, a bounded function inventory (up to 250),
+function signatures and entry addresses, decompiled C for up to 10 functions
+(with per-function time and output limits), a bounded list of strings, and a
+bounded symbol list. The adapter embeds this JSON in `report.json` when available.
+This report is intended as an initial triage artifact, not a complete disassembly
+or proof of program behavior; the limits keep untrusted analysis jobs bounded.
+
+The Android client translates the job status into a Porter Studio progress card.
+Progress percentages are displayed only when the service reports them; the
+analysis-complete state explicitly explains that Android adaptation and APK
+build stages are not implemented by this Ghidra engine.
