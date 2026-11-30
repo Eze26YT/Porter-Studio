@@ -75,7 +75,7 @@ jobs:
           source = recipe.read_text()
           start = source.index("TERMUX_PKG_VERSION=(")
           end = source.index("TERMUX_PKG_AUTO_UPDATE=false", start)
-          source = source[:start] + "\t# GIR generation is disabled for this QEMU-only runtime build.\n" + source[end + len("\n\t)"): ]
+          source = source[:start] + """TERMUX_PKG_VERSION="6.5.20240831"
           TERMUX_PKG_REVISION=2
           TERMUX_PKG_SRCURL="https://github.com/ThomasDickey/ncurses-snapshots/archive/${_SNAPSHOT_COMMIT}.tar.gz"
           TERMUX_PKG_SHA256=ec6122c3b8ab930d1477a1dbfd90299e9f715555a98b6e6805d5ae1b0d72becd
@@ -90,15 +90,15 @@ jobs:
               "foot/foot.info",
               "TERMUX_PKG_SRCDIR/foot",
           )
-          source = "\n".join(
+          source = "\\n".join(
               line for line in source.splitlines()
               if not any(token in line for token in optional_lines)
-              and not re.search(r"TERMUX_PKG_VERSION\[\d+\]", line)
-          ) + "\n"
+              and not re.search(r"TERMUX_PKG_VERSION\\[\\d+\\]", line)
+          ) + "\\n"
           remaining = [line for line in source.splitlines() if not line.lstrip().startswith("#") and any(token in line for token in ("codeberg.org/dnkl/foot", "foot/foot.info", "TERMUX_PKG_VERSION["))]
           if remaining:
               print("Unexpected ncurses optional-source references:")
-              print("\n".join(remaining))
+              print("\\n".join(remaining))
               raise SystemExit("Optional ncurses terminal sources were not fully removed")
           recipe.write_text(source)
           print("Patched ncurses: core library only; optional terminal sources removed.")
