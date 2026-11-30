@@ -61,7 +61,11 @@ jobs:
                   lines[index] = 'TERMUX_PKG_DEPENDS="glib, libiconv, zlib, capstone"'
           source = "\n".join(lines) + "\n"
           source = source.replace("--enable-curses", "--disable-curses")
+          # Linux-user execution is headless; prevent QEMU from probing X11/XCB.
+          source = source.replace("--disable-gtk", "--disable-x11 \\\n\t\t--disable-gtk", 1)
           source = source.replace('--audio-drv-list=pa', '--audio-drv-list=none')
+          if "--disable-x11" not in source:
+              raise SystemExit("QEMU X11 support was not disabled")
           recipe.write_text(source)
           PY
 
