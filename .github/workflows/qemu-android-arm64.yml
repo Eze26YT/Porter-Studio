@@ -50,13 +50,11 @@ jobs:
           mkdir -p packages/qemu-android-user-test
           cp -a ../qemu-android-recipe/qemu-android-user-test/. packages/qemu-android-user-test/
 
-      - name: Build QEMU for Android ARM64
+      - name: Install Android SDK and NDK, then build QEMU
         working-directory: termux-packages
-        env:
-          CI: "true"
         run: |
           set -euo pipefail
-          ./scripts/run-docker.sh ./build-package.sh -a aarch64 -I libandroid-shmem zlib libiconv pcre2 glib capstone qemu-android-user-test
+          ./scripts/run-docker.sh bash -c 'set -euo pipefail; export CI=true; ./scripts/setup-android-sdk.sh; ./build-package.sh -a aarch64 -I libandroid-shmem zlib libiconv pcre2 glib capstone qemu-android-user-test'
 
       - name: Assemble and inspect the Android runtime bundle
         shell: bash
