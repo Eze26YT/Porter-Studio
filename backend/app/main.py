@@ -326,3 +326,15 @@ def get_artifact(job_id: str, owner: str = Depends(authenticated_user)) -> Respo
     with connect() as db:
         owned_job(db, job_id, owner)
     raise HTTPException(status_code=409, detail="No hay artefactos: el runner y la validación de APK todavía no están conectados.")
+
+@app.get("/v1/jobs/{job_id}/report")
+def get_analysis_report(job_id: str, owner: str = Depends(authenticated_user)) -> dict[str, Any]:
+    with connect() as db:
+        row = owned_job(db, job_id, owner)
+        if row["state"] not in {"NEEDS_INPUT", "COMPLETED"}:
+            raise HTTPException(status_code=409, detail="El análisis todavía no terminó.")
+    report_path = DATA_DIR / "reports" / owner_hash(owner) / f"{job_id}.json"
+    if not report_path.is_file():
+        raise HTTPException(status_code=404, detail="Informe de análisis no encontrado.")
+    import json
+    return json.loads(report_path.read_text(encoding="utf-8"))
