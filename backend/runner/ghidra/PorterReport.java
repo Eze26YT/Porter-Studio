@@ -80,8 +80,8 @@ public class PorterReport extends GhidraScript {
             json.append(",\"entry\":").append(quote(fn.getEntryPoint().toString()));
             json.append(",\"size_bytes\":").append(fn.getBody().getNumAddresses());
             json.append(",\"signature\":").append(quote(fn.getSignature().toString()));
-            if (decompiled < 25) {
-                DecompileResults result = decompiler.decompileFunction(fn, 45, monitor);
+            if (decompiled < 10) {
+                DecompileResults result = decompiler.decompileFunction(fn, 20, monitor);
                 String code = result != null && result.decompileCompleted() && result.getDecompiledFunction() != null
                     ? result.getDecompiledFunction().getC() : "";
                 if (code.length() > 4000) code = code.substring(0, 4000) + "\\n/* truncated by Porter Studio */";
