@@ -49,11 +49,27 @@ jobs:
           done
           mkdir -p packages/qemu-android-user-test
           cp -a ../qemu-android-recipe/qemu-android-user-test/. packages/qemu-android-user-test/
-          # linux-user binaries do not need QEMU's optional curses UI.
-          # Dropping ncurses avoids unrelated terminal-emulator source downloads.
-          sed -i 's/, ncurses,/,/' packages/qemu-android-user-test/build.sh
-          sed -i 's/--enable-curses/--disable-curses/' packages/qemu-android-user-test/build.sh
-          grep -nE 'TERMUX_PKG_DEPENDS|curses' packages/qemu-android-user-test/build.sh
+          # Keep only dependencies used by the linux-user build. Optional
+          # Spice/PulseAudio/terminal features pull in unrelated packages.
+          python3 - <<'PY'
+          from pathlib import Path
+          recipe = Path("packages/qemu-android-user-test/build.sh")
+          source = recipe.read_text()
+          lines = source.splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("TERMUX_PKG_DEPENDS="):
+                  lines[index] = 'TERMUX_PKG_DEPENDS="glib, libiconv, zlib, capstone"'
+          source = "\\n".join(lines) + "\\n"
+          source = source.replace("--enable-curses", "--disable-curses")
+          source = source.replace('--audio-drv-list=pa', '--audio-drv-list=none')
+          recipe.write_text(source)
+          PY
+          echo "=== Effective QEMU dependencies and optional features ==="
+          grep -nE 'TERMUX_PKG_DEPENDS|curses|audio-drv-list' packages/qemu-android-user-test/build.sh
+          if grep -Eq 'ncurses|libspice-server|pulseaudio|--enable-curses|--audio-drv-list=pa' packages/qemu-android-user-test/build.sh; then
+            echo "::error::An optional QEMU dependency or feature is still enabled."
+            exit 1
+          fi
 
       - name: Install Android SDK and NDK, then build QEMU
         working-directory: termux-packages
