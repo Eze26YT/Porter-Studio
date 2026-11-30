@@ -41,3 +41,4 @@ Push to main or run Build Android APK in Actions. Download the PORTER-STUDIO-deb
 
 Package: com.ezequiel.porterstudio. Minimum Android: API 23. Language: Kotlin.
 Never commit passwords, signing keys, API tokens, private files, or copyrighted game/program assets. This repository is public.
+\n## Seamless engine experience\n\nThe Android interface presents porting as a single Porter Studio workflow. Internal analysis engines and isolated execution infrastructure are not exposed in progress messages or user-facing reports; engine names are normalized to general terms. The settings entry is labeled as the Porter Studio service, and job states are shown in Spanish. This is UI presentation only: the service still must be deployed and connected, and results are only reported as completed when the backend confirms completion.\n
