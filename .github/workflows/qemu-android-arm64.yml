@@ -55,10 +55,59 @@ jobs:
           set -euo pipefail
           ./scripts/run-docker.sh ./build-package.sh -a aarch64 -I libandroid-shmem zlib libiconv pcre2 glib capstone qemu-android-user-test
 
-      - name: Upload QEMU Android package
+      - name: Assemble and inspect the Android runtime bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qemu-runtime/root qemu-runtime/metadata
+          mapfile -d '' debs < <(find termux-packages/output -type f -name '*.deb' -print0)
+          if [ "${#debs[@]}" -eq 0 ]; then
+            echo "::error::No Android ARM64 Debian packages were produced."
+            exit 1
+          fi
+          qemu_found=false
+          for deb in "${debs[@]}"; do
+            package="$(dpkg-deb -f "$deb" Package)"
+            version="$(dpkg-deb -f "$deb" Version)"
+            arch="$(dpkg-deb -f "$deb" Architecture)"
+            printf '%s\t%s\t%s\t%s\n' "$package" "$version" "$arch" "$deb" >> qemu-runtime/metadata/packages.tsv
+            if [[ "$package" == "qemu-android-user-test" ]]; then qemu_found=true; fi
+            dpkg-deb -x "$deb" qemu-runtime/root
+          done
+          if [ "$qemu_found" != true ]; then
+            echo "::error::The QEMU linux-user package is missing from build output."
+            exit 1
+          fi
+          find qemu-runtime/root -type f -path '*/bin/qemu-*' -print | sort | tee qemu-runtime/metadata/qemu-binaries.txt
+          if ! grep -q '/qemu-x86_64 qemu-runtime/metadata/qemu-binaries.txt; then
+            echo "::error::qemu-x86_64 was not found in the extracted package set."
+            exit 1
+          fi
+          : > qemu-runtime/metadata/elf-dependencies.txt
+          while IFS= read -r binary; do
+            echo "===== $binary =====" >> qemu-runtime/metadata/elf-dependencies.txt
+            file "$binary" >> qemu-runtime/metadata/elf-dependencies.txt
+            readelf -h "$binary" | grep -E 'Class:|Machine:' >> qemu-runtime/metadata/elf-dependencies.txt
+            readelf -d "$binary" | grep NEEDED >> qemu-runtime/metadata/elf-dependencies.txt || true
+          done < qemu-runtime/metadata/qemu-binaries.txt
+          cp docs/QEMU_ANDROID_ARM64.md qemu-runtime/README.md
+          tar -czf porter-studio-qemu-android-arm64-runtime.tar.gz -C qemu-runtime .
+          sha256sum porter-studio-qemu-android-arm64-runtime.tar.gz | tee porter-studio-qemu-android-arm64-runtime.tar.gz.sha256
+
+      - name: Upload QEMU Android runtime bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: porter-studio-qemu-android-arm64-runtime
+          path: |
+            porter-studio-qemu-android-arm64-runtime.tar.gz
+            porter-studio-qemu-android-arm64-runtime.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload QEMU Android package files
         uses: actions/upload-artifact@v4
         with:
           name: porter-studio-qemu-android-arm64-deb
-          path: termux-packages/output/*qemu-android-user-test*.deb
+          path: termux-packages/output/**/*.deb
           if-no-files-found: error
           retention-days: 14
