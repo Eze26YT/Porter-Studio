@@ -79,12 +79,16 @@ def run_analysis(
     project_name = "porter_analysis"
     log_path = destination / "ghidra.log"
     started = time.monotonic()
+    reverse_report_path = destination / "reverse_engineering.json"
+    script_path = home.parent / "porter" / "scripts"
     command = [
         str(headless), str(project_dir), project_name,
         "-import", str(source),
         "-analysisTimeoutPerFile", str(timeout_seconds),
         "-max-cpu", str(max_cpu),
         "-log", str(log_path),
+        "-scriptPath", str(script_path),
+        "-postScript", "PorterReport.java", str(reverse_report_path),
     ]
 
     java_home = os.getenv("JAVA_HOME", "")
@@ -132,6 +136,17 @@ def run_analysis(
 
     (destination / "stdout.log").write_text(stdout, encoding="utf-8")
     (destination / "stderr.log").write_text(stderr, encoding="utf-8")
+    reverse_engineering: dict[str, Any] | None = None
+    reverse_report_error: str | None = None
+    if status == "COMPLETED":
+        try:
+            if reverse_report_path.is_file():
+                reverse_engineering = json.loads(reverse_report_path.read_text(encoding="utf-8"))
+            else:
+                reverse_report_error = "The post-analysis script did not create its JSON output."
+        except (OSError, json.JSONDecodeError) as exc:
+            reverse_report_error = f"Unable to read the reverse-engineering report: {type(exc).__name__}."
+
     report = {
         "engine": "Ghidra Headless",
         "engine_version": None,
@@ -146,6 +161,9 @@ def run_analysis(
         "log_files": ["ghidra.log", "stdout.log", "stderr.log"],
         "project_directory": "project",
         "error": error,
+        "reverse_engineering_report": reverse_report_path.name if reverse_engineering else None,
+        "reverse_engineering_report_error": reverse_report_error,
+        "reverse_engineering": reverse_engineering,
         "limitations": [
             "Static analysis only; this does not port or rebuild the input as an Android APK.",
             "The caller must enforce container, filesystem, network, memory, CPU, and process isolation.",
