@@ -51,8 +51,8 @@ internal data class PortingPlan(
     val limitations: List<String>,
     val steps: List<PortingStep>
 ) {
-    val isAutomaticallyRunnable: Boolean
-        get() = steps.none { it.execution == EngineExecution.PLATFORM_REQUIRED ||
+    val hasPlatformOrLicensePrerequisites: Boolean
+        get() = steps.any { it.execution == EngineExecution.PLATFORM_REQUIRED ||
             it.execution == EngineExecution.LICENSE_REQUIRED }
 
     fun asReport(): String = buildString {
