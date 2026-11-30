@@ -26,7 +26,7 @@ internal object BackendPortClient {
 
     fun health(baseUrl: String): String {
         val response = request(baseUrl.trimEnd('/') + "/health", "GET", null, null)
-        return response.toString(2)
+        return (response as JSONObject).toString(2)
     }
 
     fun submitAndWait(
