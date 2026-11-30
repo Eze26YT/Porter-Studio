@@ -131,11 +131,11 @@ jobs:
           start = source.find(marker)
           if start < 0:
               raise SystemExit("Could not locate GLib nested gobject-introspection build block")
-          end_marker = "\n\t)\n\t\n\t# Place the GIR files inside the root of the GIR directory (gir/.) of the package"
-          end = source.find(end_marker, start)
-          if end < 0:
+          end_comment = source.index("\n\t# Place the GIR files inside the root of the GIR directory (gir/.) of the package", start)
+          close = source.rfind("\n\t)", start, end_comment)
+          if close < 0:
               raise SystemExit("Could not locate end of GLib nested gobject-introspection build block")
-          source = source[:start] + "\t# GIR generation is disabled for this QEMU-only runtime build.\n" + source[end + len("\n\t)"): ]
+          source = source[:start] + "\t# GIR generation is disabled for this QEMU-only runtime build.\n" + source[end_comment:]
           recipe.write_text(source)
           if "TERMUX_PKG_DISABLE_GIR=true" not in source or "Building `gobject-introspection`" in source:
               raise SystemExit("GLib GIR disable patch validation failed")
