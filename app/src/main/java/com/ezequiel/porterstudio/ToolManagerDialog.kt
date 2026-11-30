@@ -10,9 +10,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-/** Tool catalog and launch links. Cloud tools are not falsely marked as phone-installed. */
+/** Integrated tool dashboard. Tool execution is delegated to configured cloud profiles. */
 internal object ToolManagerDialog {
-    private const val ACTIONS_URL = "https://github.com/Eze26YT/Porter-Studio/actions"
+    private const val RUNNER_URL =
+        "https://github.com/Eze26YT/Porter-Studio/actions/workflows/porting-tool-runner.yml"
 
     fun show(context: Context) {
         val scroll = ScrollView(context)
@@ -22,7 +23,7 @@ internal object ToolManagerDialog {
         }
         scroll.addView(column)
         column.addView(TextView(context).apply {
-            text = "GESTOR DE HERRAMIENTAS\n\nLas herramientas se organizan según su función y entorno. Las que requieren Linux/Windows se ejecutarán en el runner de la nube; las externas se abren en su página oficial. No se indica que estén instaladas en el teléfono."
+            text = "CENTRO DE MOTORES\n\nSeleccioná una herramienta. INFO DEL MOTOR muestra cómo se integra; EJECUTAR EN NUBE abre el panel del motor cloud de Porter Studio. La ejecución remota está en fase inicial: por ahora prepara y verifica toolchains, todavía no procesa automáticamente archivos privados del teléfono."
             textSize = 15f
             setPadding(0, 0, 0, dp(context, 14))
         })
@@ -39,62 +40,59 @@ internal object ToolManagerDialog {
                 setTextColor(0xFF55D6BE.toInt())
             })
             card.addView(TextView(context).apply {
-                text = "${tool.purpose}\n\nModo: ${tool.mode.name}\nEntorno: ${tool.availability.name.replace('_', ' ')}\nPlataformas: ${tool.platforms}\n\n${tool.notes}"
+                text = "${tool.purpose}\n\nModo: ${tool.mode.name}\nEntorno: ${tool.availability.name.replace('_', ' ')}\nPlataformas: ${tool.platforms}"
                 textSize = 13f
                 setTextColor(0xFFE8EEF2.toInt())
                 setPadding(0, dp(context, 6), 0, dp(context, 8))
             })
             val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(Button(context).apply {
-                text = "FUENTE / DESCARGA"
-                setOnClickListener { open(context, officialUrl(tool.name)) }
+                text = "INFO DEL MOTOR"
+                setOnClickListener {
+                    AlertDialog.Builder(context)
+                        .setTitle(tool.name)
+                        .setMessage("${tool.purpose}\n\n${tool.notes}\n\nEntorno asignado: ${tool.availability.name.replace('_', ' ')}\n\nEsta ficha forma parte de Porter Studio. No implica que el motor ya esté ejecutándose localmente.")
+                        .setPositiveButton("Entendido", null).show()
+                }
             }, LinearLayout.LayoutParams(0, dp(context, 48), 1f))
             actions.addView(Button(context).apply {
-                text = if (tool.availability == ToolAvailability.CLOUD_RUNNER) "RUNNER CLOUD" else "GUÍA / RUNNER"
-                setOnClickListener { open(context, ACTIONS_URL) }
+                text = "EJECUTAR EN NUBE"
+                setOnClickListener { openRunner(context, runnerProfile(tool.name)) }
             }, LinearLayout.LayoutParams(0, dp(context, 48), 1f))
             card.addView(actions)
             column.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(context, 10) })
         }
         column.addView(TextView(context).apply {
-            text = "PRÓXIMO: conectar motores cloud a tareas reales que reciban un proyecto, ejecuten la herramienta, guarden logs y entreguen resultados."
+            text = "MOTOR CLOUD DISPONIBLE: perfiles Android Native, Multimedia, Flash, Reverse Engineering, Compatibility, Xbox 360 y Diagnostics."
             textSize = 14f
             setTextColor(0xFF55D6BE.toInt())
             setPadding(0, dp(context, 8), 0, 0)
         })
-        AlertDialog.Builder(context).setTitle("Porter Studio · Tool Manager")
+        AlertDialog.Builder(context).setTitle("Porter Studio · Motores")
             .setView(scroll).setPositiveButton("Cerrar", null).show()
     }
 
-    private fun officialUrl(name: String): String = when (name) {
-        "Ghidra" -> "https://github.com/NationalSecurityAgency/ghidra"
-        "JADX" -> "https://github.com/skylot/jadx"
-        "Apktool" -> "https://github.com/iBotPeaches/Apktool"
-        "Android SDK + NDK" -> "https://developer.android.com/ndk"
-        "LLVM / Clang" -> "https://llvm.org/"
-        "CMake + Ninja" -> "https://cmake.org/"
-        "Ruffle" -> "https://github.com/ruffle-rs/ruffle"
-        "QEMU" -> "https://www.qemu.org/"
-        "Box86 / Box64" -> "https://github.com/ptitSeb/box64"
-        "Wine" -> "https://www.winehq.org/"
-        "Proton" -> "https://github.com/ValveSoftware/Proton"
-        "XenonRecomp" -> "https://github.com/hedge-dev/XenonRecomp"
-        "RenderDoc" -> "https://github.com/baldurk/renderdoc"
-        "Binary Ninja" -> "https://binary.ninja/"
-        "x64dbg" -> "https://github.com/x64dbg/x64dbg"
-        "FFmpeg" -> "https://ffmpeg.org/"
-        "SDL2 / SDL3" -> "https://www.libsdl.org/"
-        "Git" -> "https://git-scm.com/"
-        else -> ACTIONS_URL
+    private fun runnerProfile(name: String): String = when (name) {
+        "Android SDK + NDK", "LLVM / Clang", "CMake + Ninja", "Git" -> "android_native"
+        "FFmpeg", "SDL2 / SDL3" -> "multimedia"
+        "Ruffle" -> "flash"
+        "JADX", "Apktool", "Ghidra", "Binary Ninja", "x64dbg", "RenderDoc" -> "reverse_engineering"
+        "QEMU", "Box86 / Box64", "Wine", "Proton" -> "compatibility"
+        "XenonRecomp" -> "xbox360"
+        else -> "diagnostics"
     }
 
-    private fun open(context: Context, url: String) {
-        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-        catch (_: Exception) {
-            AlertDialog.Builder(context).setMessage("No se pudo abrir el enlace:\n\n$url")
+    private fun openRunner(context: Context, profile: String) {
+        // GitHub workflow_dispatch currently asks the user to choose the profile.
+        val url = RUNNER_URL
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            AlertDialog.Builder(context).setMessage("No se pudo abrir el motor cloud.\n\n$url")
                 .setPositiveButton("OK", null).show()
         }
     }
+
     private fun dp(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density).toInt()
 }
