@@ -48,6 +48,7 @@ jobs:
             --cpus 2 \
             --pids-limit 128 \
             --tmpfs /tmp:rw,nosuid,size=512m \
+            --tmpfs /home/porter:rw,nosuid,size=128m,uid=10001,gid=10001 \
             --mount type=bind,src=/tmp/porter-ghidra-fixture,dst=/work/input.bin,readonly \
             --mount type=bind,src=/tmp/porter-ghidra-output,dst=/work/output \
             porter-ghidra-worker \
