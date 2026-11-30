@@ -90,11 +90,15 @@ jobs:
               "foot/foot.info",
               "TERMUX_PKG_SRCDIR/foot",
           )
-          source = "\n".join(
+          source = "\\n".join(
               line for line in source.splitlines()
               if not any(token in line for token in optional_lines)
-          ) + "\n"
-          if any(token in source for token in ("TERMUX_PKG_VERSION[0]", "TERMUX_PKG_VERSION[1]", "TERMUX_PKG_VERSION[2]", "TERMUX_PKG_VERSION[3]", "codeberg.org/dnkl/foot", "foot/foot.info")):
+              and not re.search(r"TERMUX_PKG_VERSION\\[\\d+\\]", line)
+          ) + "\\n"
+          remaining = [line for line in source.splitlines() if any(token in line for token in ("codeberg.org/dnkl/foot", "foot/foot.info", "TERMUX_PKG_VERSION["))]
+          if remaining:
+              print("Unexpected ncurses optional-source references:")
+              print("\\n".join(remaining))
               raise SystemExit("Optional ncurses terminal sources were not fully removed")
           recipe.write_text(source)
           print("Patched ncurses: core library only; optional terminal sources removed.")
