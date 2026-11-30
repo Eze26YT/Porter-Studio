@@ -216,7 +216,8 @@ class MainActivity : Activity() {
         } finally { elfButton.isEnabled = true }
     }
 
-    private fun analyze(uri: Uri) {\n        lastSelectedUriString = uri.toString()
+    private fun analyze(uri: Uri) {
+        lastSelectedUriString = uri.toString()
         chooseButton.isEnabled = false
         portButton.visibility = View.GONE
         lastPortingInput = null
