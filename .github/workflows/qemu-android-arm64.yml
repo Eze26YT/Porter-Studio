@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: cnRrex/qemu-android-user-termux
-          ref: master
+          ref: 2e7e379ff618ce63216bf2e845b4637f70aabba0
           path: qemu-android-recipe
 
       - name: Apply Android QEMU package patches
