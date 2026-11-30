@@ -185,8 +185,19 @@ async def put_upload(
         if row["state"] != "PENDING" or datetime.fromisoformat(row["expires_at"]) < utcnow():
             raise HTTPException(status_code=409, detail="El enlace de carga venció o ya fue utilizado.")
         expected_size, expected_hash, path = row["expected_size"], row["expected_sha256"], Path(row["storage_path"])
-    if request.headers.get("content-length") and int(request.headers["content-length"]) != expected_size:
-        raise HTTPException(status_code=400, detail="El tamaño enviado no coincide.")
+        changed = db.execute(
+            "UPDATE uploads SET state='UPLOADING' WHERE id=? AND owner=? AND state='PENDING'",
+            (upload_id, owner),
+        ).rowcount
+        if changed != 1:
+            raise HTTPException(status_code=409, detail="La carga ya está en curso o fue utilizada.")
+    declared_length = request.headers.get("content-length")
+    if declared_length:
+        try:
+            if int(declared_length) != expected_size:
+                raise HTTPException(status_code=400, detail="El tamaño enviado no coincide.")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Content-Length inválido.")
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".part")
     digest, total = hashlib.sha256(), 0
@@ -208,6 +219,11 @@ async def put_upload(
         return {"upload_id": upload_id, "state": "READY", "sha256": digest.hexdigest(), "size": total}
     except Exception:
         temp.unlink(missing_ok=True)
+        with connect() as db:
+            db.execute(
+                "UPDATE uploads SET state='PENDING' WHERE id=? AND owner=? AND state='UPLOADING'",
+                (upload_id, owner),
+            )
         raise
 
 
