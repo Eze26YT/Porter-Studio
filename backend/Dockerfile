@@ -8,4 +8,4 @@ RUN useradd --create-home --uid 10001 porter && mkdir -p /var/lib/porter && chow
 USER porter
 ENV PORTER_DATA_DIR=/var/lib/porter PORTER_DATABASE_PATH=/var/lib/porter/porter.sqlite3
 EXPOSE 8080
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--forwarded-allow-ips=*"]
