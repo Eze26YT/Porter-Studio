@@ -1,5 +1,6 @@
 // Porter Studio reverse-engineering summary script for Ghidra 12.x.
 import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.script.GhidraScript;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Program;
