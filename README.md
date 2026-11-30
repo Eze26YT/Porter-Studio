@@ -21,6 +21,8 @@ The first Porting Orchestrator foundation lives in `app/src/main/java/com/ezequi
 - Calculates progress only from steps explicitly reported as completed by an execution runner.
 - Records platform, license, and compatibility constraints before a job can be considered executable.
 
+After the local file analysis, the main screen exposes a single **PORTEAR** action. It builds and displays the automatic route and job identifier. It explicitly reports that execution has not started until the authenticated cloud runner is connected.
+
 The planner is not an execution backend. Cloud dispatch, authenticated job submission, persistent background execution, engine adapters, APK packaging, and device/emulator testing still need to be implemented and verified. The app must not display a successful port or a completed percentage until those operations actually finish.
 
 ## Important
