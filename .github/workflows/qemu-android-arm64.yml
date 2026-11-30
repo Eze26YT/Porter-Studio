@@ -1,0 +1,64 @@
+name: Build QEMU Android ARM64 (experimental)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-qemu:
+    name: Compile QEMU linux-user for Android ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Porter Studio
+        uses: actions/checkout@v4
+
+      - name: Checkout Termux package builder
+        uses: actions/checkout@v4
+        with:
+          repository: termux/termux-packages
+          ref: 131625df821559201a4c2fc7860022ab1106bee0
+          path: termux-packages
+
+      - name: Checkout Android QEMU package recipe
+        uses: actions/checkout@v4
+        with:
+          repository: cnRrex/qemu-android-user-termux
+          ref: master
+          path: qemu-android-recipe
+
+      - name: Apply Android QEMU package patches
+        working-directory: termux-packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          patches=(../qemu-android-recipe/termux_packages_patches/*.patch ../qemu-android-recipe/termux_packages_patches/*.diff)
+          if [ "${#patches[@]}" -eq 0 ]; then
+            echo "::error::The pinned Android QEMU patch set was not found."
+            exit 1
+          fi
+          for patch in "${patches[@]}"; do
+            echo "Applying $patch"
+            git apply --3way "$patch"
+          done
+          mkdir -p packages/qemu-android-user-test
+          cp -a ../qemu-android-recipe/qemu-android-user-test/. packages/qemu-android-user-test/
+
+      - name: Build QEMU for Android ARM64
+        working-directory: termux-packages
+        env:
+          CI: "true"
+        run: |
+          set -euo pipefail
+          ./scripts/run-docker.sh ./build-package.sh -a aarch64 -I libandroid-shmem zlib libiconv pcre2 glib capstone qemu-android-user-test
+
+      - name: Upload QEMU Android package
+        uses: actions/upload-artifact@v4
+        with:
+          name: porter-studio-qemu-android-arm64-deb
+          path: termux-packages/output/*qemu-android-user-test*.deb
+          if-no-files-found: error
+          retention-days: 14
