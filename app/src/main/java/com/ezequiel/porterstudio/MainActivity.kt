@@ -691,7 +691,7 @@ class MainActivity : Activity() {
 
     private fun showReportSection(title: String, text: String) {
         val content = TextView(this).apply {
-            text = text
+            this.text = text
             textSize = 13f
             setTextIsSelectable(true)
             setPadding(dp(16), dp(12), dp(16), dp(12))
