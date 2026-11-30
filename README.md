@@ -51,3 +51,7 @@ GitHub Actions builds the debug APK. Download the `PORTER-STUDIO-debug-apk` arti
 Package: `com.ezequiel.porterstudio`. Minimum Android: API 23. Language: Kotlin.
 
 Never commit passwords, signing keys, API tokens, private files, or copyrighted software assets.
+
+## Reverse-engineering experience in Android
+
+When a deployed Porter Studio service returns a Ghidra static-analysis report, the Android app displays a native progress card, a concise program summary, and a dedicated report explorer for metadata, function signatures and bounded decompiled C, strings, symbols, and memory-block permissions. Engine implementation details are presented as Porter Studio stages. This UI integration does not mean the remote service is deployed or that the analyzer builds an APK: Ghidra remains a static-analysis engine, and later adaptation/build stages must be implemented separately.
