@@ -395,26 +395,28 @@ class MainActivity : Activity() {
             }
         }.start()
     }
-    private fun friendlyState(state: String): String = when (state) {\n        "QUEUED" -> "En cola"\n        "RUNNING" -> "En proceso"\n        "NEEDS_INPUT" -> "Necesita revisión"\n        "COMPLETED" -> "Finalizado"\n        "FAILED" -> "No se pudo completar"\n        "CANCELLED" -> "Cancelado"\n        "BLOCKED" -> "Pendiente de requisitos"\n        else -> state\n    }\n\n    private fun friendlyProgress(raw: String): String {
-        val stateLabels = mapOf(
-            "QUEUED" to "En cola",
-            "RUNNING" to "En proceso",
-            "NEEDS_INPUT" to "Necesita revisión",
-            "COMPLETED" to "Finalizado",
-            "FAILED" to "No se pudo completar",
-            "CANCELLED" to "Cancelado",
-            "BLOCKED" to "Pendiente de requisitos"
-        )
+    private fun friendlyState(state: String): String = when (state) {
+        "QUEUED" -> "En cola"
+        "RUNNING" -> "En proceso"
+        "NEEDS_INPUT" -> "Necesita revisión"
+        "COMPLETED" -> "Finalizado"
+        "FAILED" -> "No se pudo completar"
+        "CANCELLED" -> "Cancelado"
+        "BLOCKED" -> "Pendiente de requisitos"
+        else -> state
+    }
+
+    private fun friendlyProgress(raw: String): String {
         return raw
             .replace("Ghidra Headless", "Motor de análisis")
             .replace("Ghidra", "Motor de análisis")
             .replace("Docker", "sistema aislado")
             .replace("runner", "motor de procesamiento")
             .lines()
-            .joinToString("\\n") { line ->
+            .joinToString("\n") { line ->
                 val trimmed = line.trim()
                 val state = trimmed.substringAfter("Estado: ", "").trim()
-                if (state in stateLabels) line.replace(state, stateLabels.getValue(state)) else line
+                if (state.isNotEmpty() && state != trimmed) line.replace(state, friendlyState(state)) else line
             }
     }
 
