@@ -434,12 +434,13 @@ class MainActivity : Activity() {
     private fun showPortingProgress(title: String, percent: Int, detail: String) {
         progressPanel.visibility = View.VISIBLE
         progressTitle.text = title
+        progressBar.isIndeterminate = percent == 0 && title !in setOf("Análisis completado", "Proceso finalizado", "No se pudo completar", "Proceso cancelado")
         progressBar.progress = percent.coerceIn(0, 100)
         progressDetails.text = detail
     }
 
     private fun updatePortingProgress(raw: String) {
-        val percentMatch = Regex("Progreso confirmado: (\\\\d{1,3})%").find(raw)
+        val percentMatch = Regex("""Progreso confirmado: (\\d{1,3})%""").find(raw)
         val percent = percentMatch?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100) ?: 0
         val state = Regex("Estado: ([A-Z_]+)").find(raw)?.groupValues?.get(1)
         val title = when {
@@ -467,7 +468,7 @@ class MainActivity : Activity() {
 
     private fun friendlyState(state: String): String = when (state) {
         "QUEUED" -> "En cola"
-        "RUNNING" -> "En proceso"
+        "RUNNING", "ANALYZING" -> "En proceso"
         "NEEDS_INPUT" -> "Necesita revisión"
         "COMPLETED" -> "Finalizado"
         "FAILED" -> "No se pudo completar"
