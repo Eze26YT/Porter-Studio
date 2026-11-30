@@ -123,12 +123,6 @@ internal object PortingOrchestrator {
             steps += PortingStep(id, title, engines, explanation, execution)
         }
 
-        step(
-            "deep-inspection", "Inspección profunda del archivo y sus dependencias",
-            listOf("Ghidra"),
-            "Identificar secciones, imports, bibliotecas, recursos y puntos de entrada. La integración headless de Ghidra aún debe conectarse al runner."
-        )
-
         val route: String
         val feasibility: String
         val summary: String
