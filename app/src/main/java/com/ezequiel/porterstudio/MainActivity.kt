@@ -97,7 +97,7 @@ class MainActivity : Activity() {
         content.addView(extractButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         compatibilityButton = Button(this).apply { text = "MOTORES DE COMPATIBILIDAD"; setOnClickListener { openCompatibilityTools() } }
         content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val backendButton = Button(this).apply { text = "CONFIGURAR SERVICIO DE PORTER STUDIO"; setOnClickListener { configureBackend() } }
+        val backendButton = Button(this).apply { text = "MOTORES Y CAPACIDADES"; setOnClickListener { showEngineStatus() } }
         content.addView(backendButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
@@ -343,7 +343,11 @@ class MainActivity : Activity() {
             if (backendBaseUrl.isNotBlank() && backendToken.isNotBlank()) {
                 submitRemoteJob(input, plan)
             } else {
-                configureBackend()
+                report.text = lastAnalysisReport + "\\n\\n" + plan.asReport() +
+                    "\\n\\nRUTA PREPARADA — SIN EJECUCIÓN" +
+                    "\\nEl análisis local y la planificación están disponibles." +
+                    "\\nLos motores de ejecución avanzada todavía no están integrados en esta instalación." +
+                    "\\nNo se envió tu archivo a ningún servidor ni se generó un APK."
             }
         } catch (e: Exception) {
             report.text = "NO SE PUDO PREPARAR LA RUTA\n\n" + (e.message ?: "Error desconocido.")
@@ -356,56 +360,23 @@ class MainActivity : Activity() {
     private var lastSelectedUriString: String? = null
 
 
-    private fun configureBackend() {
-        val prefs = getSharedPreferences("porter_backend", MODE_PRIVATE)
-        val urlField = EditText(this).apply {
-            hint = "https://tu-servidor.example"
-            setText(backendBaseUrl.ifBlank { prefs.getString("base_url", "") ?: "" })
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-        }
-        val tokenField = EditText(this).apply {
-            hint = "Token Bearer (OIDC)"
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(backendToken)
-        }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-            addView(TextView(this@MainActivity).apply {
-                text = "Configurá el servicio de porteo seguro. La dirección se guarda en el dispositivo; la credencial se mantiene solo durante esta sesión."
-                setTextColor(0xFF334455.toInt())
-            })
-            addView(urlField)
-            addView(tokenField)
-        }
+    private fun showEngineStatus() {
         AlertDialog.Builder(this)
-            .setTitle("Servicio de Porter Studio")
-            .setView(panel)
-            .setPositiveButton("Conectar") { _, _ ->
-                val base = urlField.text.toString().trim().trimEnd('/')
-                val token = tokenField.text.toString().trim()
-                if (!base.startsWith("https://") && !base.startsWith("http://10.") && !base.startsWith("http://192.168.") && !base.startsWith("http://localhost")) {
-                    Toast.makeText(this, "Usá HTTPS. HTTP solo se admite para localhost o redes privadas de prueba.", Toast.LENGTH_LONG).show()
-                    return@setPositiveButton
-                }
-                if (base.isBlank() || token.isBlank()) {
-                    Toast.makeText(this, "Ingresá URL y token.", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                backendBaseUrl = base
-                backendToken = token
-                prefs.edit().putString("base_url", base).apply()
-                report.text = "Servicio configurado. Comprobando disponibilidad…"
-                Thread {
-                    try {
-                        val response = BackendPortClient.health(base)
-                        runOnUiThread { report.text = "SERVICIO DISPONIBLE\\n\\nPorter Studio pudo comunicarse con el servicio. La credencial se mantiene solo en memoria." }
-                    } catch (e: Exception) {
-                        runOnUiThread { report.text = "NO SE PUDO CONECTAR\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nRevisá la conexión e intentá nuevamente más tarde." }
-                    }
-                }.start()
-            }
-            .setNegativeButton("Cancelar", null)
+            .setTitle("Motores de Porter Studio")
+            .setMessage(
+                "DISPONIBLES EN EL TELÉFONO\\n" +
+                "• Identificación de formatos y arquitecturas\\n" +
+                "• Inspección básica de ELF, ISO y XEX\\n" +
+                "• Extracción de archivos compatible\\n" +
+                "• Preparación de rutas de porteo\\n\\n" +
+                "EN INTEGRACIÓN\\n" +
+                "• Ghidra y análisis avanzado\\n" +
+                "• Motores de compatibilidad y emulación\\n" +
+                "• Adaptación, compilación y validación de APK\\n\\n" +
+                "No necesitás introducir direcciones de servidor ni tokens. " +
+                "Porter Studio no afirmará que un archivo fue porteado hasta que exista una compilación real y validada."
+            )
+            .setPositiveButton("Entendido", null)
             .show()
     }
 
