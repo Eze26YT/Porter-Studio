@@ -1,5 +1,4 @@
-# Build with a verified official Ghidra distribution archive:
-# docker build --build-arg GHIDRA_ARCHIVE_URL=... --build-arg GHIDRA_SHA256=... .
+# Builds from the pinned official Ghidra 12.2 archive; checksum verification is mandatory.
 FROM eclipse-temurin:25-jre
 
 ARG GHIDRA_VERSION=12.2
