@@ -70,7 +70,15 @@ jobs:
           assert (root / "stdout.log").exists()
           assert (root / "stderr.log").exists()
           assert (root / "project").is_dir()
-          print(json.dumps(report, indent=2))
+          reverse = report.get("reverse_engineering")
+          assert reverse, report.get("reverse_engineering_report_error")
+          assert reverse["summary"]["function_count"] > 0, reverse
+          assert reverse["functions"], reverse
+          assert reverse["memory_blocks"], reverse
+          assert reverse["strings"], reverse
+          assert any("main" in fn["name"].lower() for fn in reverse["functions"]), reverse["functions"]
+          print(json.dumps({k: report[k] for k in ("status", "input_sha256", "reverse_engineering_report_error")}, indent=2))
+          print(json.dumps(reverse["summary"], indent=2))
           PY
 
       - name: Restore artifact access for GitHub runner
