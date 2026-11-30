@@ -79,7 +79,7 @@ class MainActivity : Activity() {
         content.addView(extractButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         compatibilityButton = Button(this).apply { text = "MOTORES DE COMPATIBILIDAD"; setOnClickListener { openCompatibilityTools() } }
         content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val toolsButton = Button(this).apply { text = "CATÁLOGO DE HERRAMIENTAS"; setOnClickListener { report.text = PortingToolRegistry.report() } }
+        val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         elfButton = Button(this).apply { text = "INSPECTOR ELF / LINUX"; setOnClickListener { openElfPicker() } }
         content.addView(elfButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
