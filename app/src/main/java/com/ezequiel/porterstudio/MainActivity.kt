@@ -166,14 +166,8 @@ class MainActivity : Activity() {
                     val details = ElfInspector.inspect(uri, contentResolver)
                     QemuManagerDialog.show(this, uri, name, details)
                     report.text = "QEMU · PERFIL PREPARADO\\n\\nArchivo: $name\\n\\nSe analizó el ELF para sugerir el motor de emulación. La ejecución local de QEMU todavía está pendiente de integración."
-\
-Archivo: $name\
-\
-Se analizó el ELF para sugerir el motor de emulación. La ejecución local de QEMU todavía está pendiente de integración."
                 } catch (e: Exception) {
                     report.text = "QEMU · NO SE PUDO PREPARAR EL PERFIL\\n\\n" + (e.message ?: "Seleccioná un ELF Linux válido.")
-\
-" + (e.message ?: "Seleccioná un ELF Linux válido.")
                 }
             }
         } else if (requestCode == REQUEST_ELF && resultCode == RESULT_OK) {
