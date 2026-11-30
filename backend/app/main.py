@@ -252,12 +252,22 @@ def create_job(
         if safe_name(payload.file_name) != upload["file_name"]:
             raise HTTPException(status_code=422, detail="El nombre del archivo no coincide con la carga.")
         job_id, now = "job_" + uuid.uuid4().hex, iso()
-        # The API records durable work but does not claim a runner is connected.
-        state = "BLOCKED"
-        message = "Archivo recibido. El runner remoto todavía no está habilitado."
+        # Only the first verified Ghidra static-analysis stage can be queued.
+        # Other stages remain blocked; this is not a full porting pipeline.
+        ghidra_supported = (
+            "static-analysis" in step_ids
+            and payload.detected_format.lower() in {"elf", "linux elf", "windows pe", "pe", "exe"}
+        )
+        state = "QUEUED" if ghidra_supported else "BLOCKED"
+        message = (
+            "En cola para análisis estático Ghidra."
+            if ghidra_supported
+            else "Este plan todavía no tiene un runner habilitado para sus etapas."
+        )
         plan_json = __import__("json").dumps({
             "route_name": route_name, "step_ids": step_ids, "detected_format": payload.detected_format,
             "architecture": payload.architecture, "target": payload.target, "plan_version": payload.plan_version,
+            "engine": "ghidra" if ghidra_supported else None,
         })
         db.execute(
             "INSERT INTO jobs VALUES (?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?)",
