@@ -438,7 +438,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     showPortingProgress("No se pudo completar", 0, "El servicio no pudo procesar el archivo. Podés volver a intentarlo.")
-                    report.text = lastAnalysisReport + "\\\\n\\\\nNO SE PUDO INICIAR EL PROCESO\\\\n\\\\n${e.message ?: e.javaClass.simpleName}\\\\n\\\\nPodés configurar el backend o volver a intentar PORTEAR."
+                    report.text = lastAnalysisReport + "\\n\\nNO SE PUDO INICIAR EL PROCESO\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nPodés configurar el backend o volver a intentar PORTEAR."
                 }
             } finally {
                 runOnUiThread { portButton.isEnabled = true; portButton.text = "PORTEAR" }
