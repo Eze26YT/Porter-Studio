@@ -2,7 +2,7 @@
 
 This is the first executable API foundation. It provides OIDC JWT authentication, private local upload storage, streamed upload with size and SHA-256 verification, SQLite persistence, idempotent job creation, owner-scoped status/events, and cancellation.
 
-**It does not run porting engines.** Jobs are deliberately created as `BLOCKED` until a separate isolated runner and durable queue are implemented. Artifact download returns an explicit unavailable response. There is no fake progress and no claim that an APK was produced.
+**It does not port programs or produce APKs.** The separate isolated Ghidra runner can process eligible ELF/PE static-analysis jobs when deployed and configured; those jobs end in `NEEDS_INPUT`, not success. Other plans remain `BLOCKED`. Artifact download returns an explicit unavailable response. There is no fake progress or claim that an APK was produced.
 
 ## Run locally
 
@@ -25,10 +25,10 @@ The `/health` endpoint is public. All `/v1/*` endpoints require a valid RS256/ES
 
 1. `POST /v1/uploads` with `file_name`, `content_length`, and expected `sha256`.
 2. `PUT /v1/uploads/{upload_id}/content` with the raw file bytes and the same bearer token. The server streams to a temporary file, enforces the byte limit, verifies size and SHA-256, then atomically moves it into private storage.
-3. `POST /v1/jobs` with `Idempotency-Key`, upload ID, matching SHA-256 and a bounded allowlisted plan. The job is persisted as `BLOCKED` until a runner is configured.
+3. `POST /v1/jobs` with `Idempotency-Key`, upload ID, matching SHA-256 and a bounded allowlisted plan. A job with `static-analysis` and an ELF/PE format is queued for Ghidra; unsupported plans remain `BLOCKED`.
 4. Poll `GET /v1/jobs/{job_id}`, read `/events?after=0`, or cancel with `POST /v1/jobs/{job_id}/cancel`.
 
-The API currently uses local private disk and SQLite for development. Production deployment must replace these with private object storage and managed PostgreSQL, add a durable queue, rate limits, operational monitoring, backup/retention policies, and a separately isolated runner fleet before accepting public uploads.
+The API currently uses local private disk and SQLite for development. The worker uses the shared SQLite database and storage in this prototype. Production deployment must replace these with private object storage and managed PostgreSQL, add a durable queue, rate limits, operational monitoring, backup/retention policies, and a separately isolated runner fleet before accepting public uploads. See [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) before attempting a test deployment.
 
 ## Security notes
 
@@ -38,3 +38,8 @@ The API currently uses local private disk and SQLite for development. Production
 - The client plan is constrained to server allowlisted step IDs.
 - The Docker image runs as an unprivileged user.
 - Do not put provider credentials, signing keys, or GitHub tokens in the APK or repository.
+
+
+## Android client status
+
+The Android app contains an HTTP client for the health check, authenticated upload, job creation, polling, and report retrieval. The backend has not yet been deployed to a reachable HTTPS server, so a live phone-to-runner end-to-end test is pending. See the deployment checklist.
