@@ -12,6 +12,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.EditText
+import android.widget.Toast
+import android.app.AlertDialog
 import java.io.InputStream
 import java.util.Locale
 
@@ -25,6 +28,9 @@ class MainActivity : Activity() {
     private lateinit var portButton: Button
     private var lastPortingInput: PortingInput? = null
     private var lastAnalysisReport: String = ""
+    private var backendBaseUrl: String = ""
+    private var backendToken: String = ""
+    private var activeBackendJobId: String? = null
     private var archiveUri: Uri? = null
     private var archiveName: String = "archivo"
     private val accent = 0xFF55D6BE.toInt()
@@ -84,6 +90,8 @@ class MainActivity : Activity() {
         content.addView(extractButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         compatibilityButton = Button(this).apply { text = "MOTORES DE COMPATIBILIDAD"; setOnClickListener { openCompatibilityTools() } }
         content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val backendButton = Button(this).apply { text = "CONECTAR BACKEND REMOTO"; setOnClickListener { configureBackend() } }
+        content.addView(backendButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         elfButton = Button(this).apply { text = "INSPECTOR ELF / LINUX"; setOnClickListener { openElfPicker() } }
@@ -208,7 +216,7 @@ class MainActivity : Activity() {
         } finally { elfButton.isEnabled = true }
     }
 
-    private fun analyze(uri: Uri) {
+    private fun analyze(uri: Uri) {\n        lastSelectedUriString = uri.toString()
         chooseButton.isEnabled = false
         portButton.visibility = View.GONE
         lastPortingInput = null
@@ -289,20 +297,11 @@ class MainActivity : Activity() {
         try {
             val plan = PortingOrchestrator.createPlan(input)
             val job = PortingOrchestrator.newJob(plan)
-            report.text = buildString {
-                append(lastAnalysisReport)
-                appendLine()
-                appendLine()
-                appendLine("━━━━━━━━━━━━━━━━━━━━")
-                appendLine(plan.asReport())
-                appendLine()
-                appendLine("ESTADO DEL TRABAJO")
-                appendLine("ID: ${job.id}")
-                appendLine("Estado: ${job.state}")
-                appendLine("Progreso de ejecución: todavía no iniciado")
-                appendLine()
-                appendLine("SIGUIENTE PASO")
-                appendLine("La ruta automática está preparada. Para ejecutar las herramientas y generar un APK hace falta conectar el servicio cloud autenticado. Porter Studio no marcará etapas como completadas ni mostrará progreso ficticio.")
+            report.text = lastAnalysisReport + "\\n\\n" + plan.asReport() + "\\n\\nListo para enviar al backend autenticado."
+            if (backendBaseUrl.isNotBlank() && backendToken.isNotBlank()) {
+                submitRemoteJob(input, plan)
+            } else {
+                configureBackend()
             }
         } catch (e: Exception) {
             report.text = "NO SE PUDO PREPARAR LA RUTA\n\n" + (e.message ?: "Error desconocido.")
@@ -312,7 +311,88 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun queryName(uri: Uri): String {
+    private var lastSelectedUriString: String? = null\n\n
+    private fun configureBackend() {
+        val prefs = getSharedPreferences("porter_backend", MODE_PRIVATE)
+        val urlField = EditText(this).apply {
+            hint = "https://tu-servidor.example"
+            setText(backendBaseUrl.ifBlank { prefs.getString("base_url", "") ?: "" })
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val tokenField = EditText(this).apply {
+            hint = "Token Bearer (OIDC)"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(backendToken)
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(TextView(this@MainActivity).apply {
+                text = "El servidor debe estar desplegado con autenticación OIDC y un runner Ghidra. La URL se guarda; el token se mantiene solo en memoria y no se persiste."
+                setTextColor(0xFF334455.toInt())
+            })
+            addView(urlField)
+            addView(tokenField)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Backend remoto")
+            .setView(panel)
+            .setPositiveButton("Conectar") { _, _ ->
+                val base = urlField.text.toString().trim().trimEnd('/')
+                val token = tokenField.text.toString().trim()
+                if (!base.startsWith("https://") && !base.startsWith("http://10.") && !base.startsWith("http://192.168.") && !base.startsWith("http://localhost")) {
+                    Toast.makeText(this, "Usá HTTPS. HTTP solo se admite para localhost o redes privadas de prueba.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                if (base.isBlank() || token.isBlank()) {
+                    Toast.makeText(this, "Ingresá URL y token.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                backendBaseUrl = base
+                backendToken = token
+                prefs.edit().putString("base_url", base).apply()
+                report.text = "Backend configurado en esta sesión. Comprobando conexión…"
+                Thread {
+                    try {
+                        val response = BackendPortClient.health(base)
+                        runOnUiThread { report.text = "BACKEND CONECTADO\\n\\n$response\\n\\nToken guardado solo en memoria." }
+                    } catch (e: Exception) {
+                        runOnUiThread { report.text = "NO SE PUDO CONECTAR\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nRevisá URL, HTTPS, autenticación y que el servidor esté desplegado." }
+                    }
+                }.start()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun submitRemoteJob(input: PortingInput, plan: PortingPlan) {
+        portButton.isEnabled = false
+        portButton.text = "ENVIANDO ARCHIVO…"
+        report.text = lastAnalysisReport + "\\n\\nSUBIENDO ARCHIVO AL BACKEND…\\nNo cierres Porter Studio."
+        Thread {
+            try {
+                val result = BackendPortClient.submitAndWait(
+                    baseUrl = backendBaseUrl, token = backendToken,
+                    uri = android.net.Uri.parse(lastSelectedUriString ?: ""),
+                    fileName = input.fileName, format = input.detectedFormat,
+                    architecture = input.architecture, routeName = plan.routeName,
+                    stepIds = plan.steps.map { it.id }.filter { it in BackendPortClient.allowedSteps },
+                    contentResolver = contentResolver,
+                    onStatus = { status -> runOnUiThread { report.text = lastAnalysisReport + "\\n\\nTRABAJO REMOTO\\n\\n$status" } }
+                )
+                activeBackendJobId = result.jobId
+                runOnUiThread {
+                    report.text = lastAnalysisReport + "\\n\\nTRABAJO REMOTO FINALIZADO\\n\\nID: ${result.jobId}\\nEstado: ${result.state}\\n\\n${result.message}" +
+                        (result.report?.let { "\\n\\nINFORME GHIDRA\\n\\n$it" } ?: "")
+                }
+            } catch (e: Exception) {
+                runOnUiThread { report.text = lastAnalysisReport + "\\n\\nENVÍO REMOTO FALLIDO\\n\\n${e.message ?: e.javaClass.simpleName}\\n\\nPodés configurar el backend o volver a intentar PORTEAR." }
+            } finally {
+                runOnUiThread { portButton.isEnabled = true; portButton.text = "PORTEAR" }
+            }
+        }.start()
+    }
+\n    private fun queryName(uri: Uri): String {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) return c.getString(0) ?: "archivo"
         }
