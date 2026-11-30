@@ -26,6 +26,15 @@ def test_runs_headless_with_fixed_args_and_writes_report(tmp_path, monkeypatch):
     def fake_run(command, **kwargs):
         captured["command"] = command
         captured["kwargs"] = kwargs
+        reverse_path = Path(command[-1])
+        reverse_path.write_text(json.dumps({
+            "program": {"name": "fixture.exe"},
+            "summary": {"function_count": 2},
+            "functions": [{"name": "main"}],
+            "memory_blocks": [],
+            "strings": [],
+            "symbols": [],
+        }), encoding="utf-8")
         return SimpleNamespace(returncode=0, stdout="analysis complete", stderr="")
 
     monkeypatch.setattr(ghidra.subprocess, "run", fake_run)
@@ -37,6 +46,9 @@ def test_runs_headless_with_fixed_args_and_writes_report(tmp_path, monkeypatch):
     assert captured["kwargs"]["timeout"] == 1920
     assert "-import" in captured["command"]
     assert "-max-cpu" in captured["command"]
+    assert "-postScript" in captured["command"]
+    assert "PorterReport.java" in captured["command"]
+    assert report["reverse_engineering"]["summary"]["function_count"] == 2
     assert captured["kwargs"].get("shell", False) is False
     assert json.loads((output / "report.json").read_text())["status"] == "COMPLETED"
     assert (output / "stdout.log").read_text() == "analysis complete"
