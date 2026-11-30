@@ -4,17 +4,16 @@ This is the first engine-specific worker adapter for Porter Studio. It performs 
 
 ## Build
 
-Use an official multi-platform Ghidra release archive and its published SHA-256. Supply both at build time; the Dockerfile deliberately refuses to build without a checksum.
+The image is pinned to the official **Ghidra 12.2** release archive and its published SHA-256. The Dockerfile verifies the downloaded archive before extraction.
 
 ```sh
-docker build \
-  --build-arg GHIDRA_ARCHIVE_URL="$GHIDRA_ARCHIVE_URL" \
-  --build-arg GHIDRA_SHA256="$GHIDRA_SHA256" \
-  -f backend/runner/ghidra/Dockerfile \
-  -t porter-ghidra-worker .
+docker build -f backend/runner/ghidra/Dockerfile -t porter-ghidra-worker .
 ```
 
-The image uses Java 25 because current Ghidra 12.2 documentation specifies JDK 25. Select a release archive whose checksum and Java requirement have been verified before building the image. Do not use a floating `latest` download in production.
+Pinned archive: `ghidra_12.2_PUBLIC_20261016.zip`  
+Published SHA-256: `2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67`
+
+The image uses Java 25, as required by Ghidra 12.2. Do not replace the pinned archive with a floating `latest` download without updating and reviewing the checksum.
 
 ## Invoke
 
