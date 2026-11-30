@@ -79,7 +79,7 @@ public class PorterReport extends GhidraScript {
             if (emitted > 0) json.append(",");
             json.append("{\"name\":").append(quote(fn.getName()));
             json.append(",\"entry\":").append(quote(fn.getEntryPoint().toString()));
-            json.append(",\"size_bytes\":").append(fn.getBody().getNumAddresses());
+            json.append(",\"body_address_count\":").append(fn.getBody().getNumAddresses());
             json.append(",\"signature\":").append(quote(fn.getSignature().toString()));
             if (decompiled < 10) {
                 DecompileResults result = decompiler.decompileFunction(fn, 20, monitor);
