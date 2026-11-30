@@ -19,7 +19,8 @@ class MainActivity : Activity() {
     private lateinit var chooseButton: Button
     private lateinit var extractButton: Button
     private lateinit var compatibilityButton: Button
-    private lateinit var elfButton: Button\n    private lateinit var qemuButton: Button
+    private lateinit var elfButton: Button
+    private lateinit var qemuButton: Button
     private var archiveUri: Uri? = null
     private var archiveName: String = "archivo"
     private val accent = 0xFF55D6BE.toInt()
@@ -82,7 +83,9 @@ class MainActivity : Activity() {
         val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         elfButton = Button(this).apply { text = "INSPECTOR ELF / LINUX"; setOnClickListener { openElfPicker() } }
-        content.addView(elfButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })\n        qemuButton = Button(this).apply { text = "QEMU · PERFIL DE EMULACIÓN"; setOnClickListener { openQemuPicker() } }\n        content.addView(qemuButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        content.addView(elfButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        qemuButton = Button(this).apply { text = "QEMU · PERFIL DE EMULACIÓN"; setOnClickListener { openQemuPicker() } }
+        content.addView(qemuButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         content.addView(report, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         content.addView(footer)
         scroll.addView(content)
@@ -104,7 +107,12 @@ class MainActivity : Activity() {
         report.text = "CENTRO DE COMPATIBILIDAD\n\nLos motores se gestionan desde Porter Studio. No se abren páginas ni aplicaciones externas. La integración local se está construyendo por etapas."
     }
 
-    private fun openQemuPicker() {\n        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }\n        startActivityForResult(intent, REQUEST_QEMU)\n    }\n\n    private fun openElfPicker() {
+    private fun openQemuPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }
+        startActivityForResult(intent, REQUEST_QEMU)
+    }
+
+    private fun openElfPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }
         startActivityForResult(intent, REQUEST_ELF)
     }
@@ -150,7 +158,25 @@ class MainActivity : Activity() {
                     }
                 }.start()
             }
-        } else if (requestCode == REQUEST_QEMU && resultCode == RESULT_OK) {\n            data?.data?.let { uri ->\n                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }\n                try {\n                    val name = queryName(uri)\n                    val details = ElfInspector.inspect(uri, contentResolver)\n                    QemuManagerDialog.show(this, uri, name, details)\n                    report.text = "QEMU · PERFIL PREPARADO\\n\\nArchivo: $name\\n\\nSe analizó el ELF para sugerir el motor de emulación. La ejecución local de QEMU todavía está pendiente de integración."\n                } catch (e: Exception) {\n                    report.text = "QEMU · NO SE PUDO PREPARAR EL PERFIL\\n\\n" + (e.message ?: "Seleccioná un ELF Linux válido.")\n                }\n            }\n        } else if (requestCode == REQUEST_ELF && resultCode == RESULT_OK) {
+        } else if (requestCode == REQUEST_QEMU && resultCode == RESULT_OK) {
+            data?.data?.let { uri ->
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+                try {
+                    val name = queryName(uri)
+                    val details = ElfInspector.inspect(uri, contentResolver)
+                    QemuManagerDialog.show(this, uri, name, details)
+                    report.text = "QEMU · PERFIL PREPARADO\\n\\nArchivo: $name\\n\\nSe analizó el ELF para sugerir el motor de emulación. La ejecución local de QEMU todavía está pendiente de integración."
+\
+Archivo: $name\
+\
+Se analizó el ELF para sugerir el motor de emulación. La ejecución local de QEMU todavía está pendiente de integración."
+                } catch (e: Exception) {
+                    report.text = "QEMU · NO SE PUDO PREPARAR EL PERFIL\\n\\n" + (e.message ?: "Seleccioná un ELF Linux válido.")
+\
+" + (e.message ?: "Seleccioná un ELF Linux válido.")
+                }
+            }
+        } else if (requestCode == REQUEST_ELF && resultCode == RESULT_OK) {
             data?.data?.let { uri ->
                 try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
                 inspectElf(uri)
