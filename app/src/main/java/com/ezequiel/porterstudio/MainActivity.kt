@@ -100,9 +100,8 @@ class MainActivity : Activity() {
     }
 
     private fun openCompatibilityTools() {
-        report.text = "KIT DE COMPATIBILIDAD\n\nPara programas Windows en Android ARM64, los motores más relevantes son Wine + Box64, integrados en distribuciones como Winlator. No se incorporan automáticamente al APK de Porter Studio: deben instalarse como aplicaciones externas y su compatibilidad depende del dispositivo.\n\nWinlator: https://github.com/brunodev85/Winlator\nTermux: https://github.com/termux/termux-app\n\nPRIMER OBJETIVO\nPreparar y organizar los archivos del juego, comprobar requisitos y luego probarlo en un entorno de compatibilidad separado. Porter Studio no ejecuta EXE de Windows directamente todavía."
-        val chooser = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/brunodev85/Winlator"))
-        try { startActivity(chooser) } catch (_: Exception) { }
+        CompatibilityManagerDialog.show(this)
+        report.text = "CENTRO DE COMPATIBILIDAD\n\nLos motores se gestionan desde Porter Studio. No se abren páginas ni aplicaciones externas. La integración local se está construyendo por etapas."
     }
 
     private fun openElfPicker() {
