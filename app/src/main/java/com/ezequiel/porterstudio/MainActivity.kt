@@ -256,6 +256,9 @@ class MainActivity : Activity() {
 
     private fun analyze(uri: Uri) {
         lastSelectedUriString = uri.toString()
+        reverseEngineeringData = null
+        reverseEngineeringButton.visibility = View.GONE
+        progressPanel.visibility = View.GONE
         chooseButton.isEnabled = false
         portButton.visibility = View.GONE
         lastPortingInput = null
