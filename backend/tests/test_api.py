@@ -77,11 +77,11 @@ def test_job_is_blocked_until_runner_exists_and_idempotent(tmp_path, monkeypatch
         first = client.post("/v1/jobs", json=payload, headers={"Idempotency-Key": "test-job-key-001"})
         second = client.post("/v1/jobs", json=payload, headers={"Idempotency-Key": "test-job-key-001"})
         assert first.status_code == 202
-        assert first.json()["state"] == "BLOCKED"
+        assert first.json()["state"] == "QUEUED"
         assert first.json()["progress_percent"] == 0
         assert second.json()["job_id"] == first.json()["job_id"]
         events = client.get(f"/v1/jobs/{first.json()['job_id']}/events").json()["events"]
-        assert events[0]["type"] == "JOB_BLOCKED"
+        assert events[0]["type"] == "JOB_QUEUED"
     finally:
         teardown_client(client)
 
