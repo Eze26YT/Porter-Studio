@@ -440,7 +440,7 @@ class MainActivity : Activity() {
     }
 
     private fun updatePortingProgress(raw: String) {
-        val percentMatch = Regex("""Progreso confirmado: (\\d{1,3})%""").find(raw)
+        val percentMatch = Regex("Progreso confirmado: ([0-9]{1,3})%").find(raw)
         val percent = percentMatch?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100) ?: 0
         val state = Regex("Estado: ([A-Z_]+)").find(raw)?.groupValues?.get(1)
         val title = when {
