@@ -1,0 +1,80 @@
+name: Ghidra Headless integration
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/engines/**"
+      - "backend/runner/ghidra/**"
+      - ".github/workflows/ghidra.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ghidra-headless-smoke-test:
+    name: Build pinned Ghidra and analyze ELF fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build pinned Ghidra worker image
+        run: docker build --pull -f backend/runner/ghidra/Dockerfile -t porter-ghidra-worker .
+
+      - name: Create a benign ELF fixture
+        run: |
+          cat > /tmp/porter-ghidra-fixture.c <<'EOF'
+          #include <stdio.h>
+          static int add_values(int a, int b) { return a + b; }
+          int main(void) {
+              printf("Porter Studio Ghidra smoke test: %d\\n", add_values(20, 22));
+              return 0;
+          }
+          EOF
+          gcc -O0 -g -o /tmp/porter-ghidra-fixture /tmp/porter-ghidra-fixture.c
+          file /tmp/porter-ghidra-fixture
+
+      - name: Run Ghidra Headless in a restricted container
+        run: |
+          mkdir -p /tmp/porter-ghidra-output
+          docker run --rm \
+            --network none \
+            --read-only \
+            --memory 4g \
+            --cpus 2 \
+            --pids-limit 128 \
+            --tmpfs /tmp:rw,nosuid,size=512m \
+            --mount type=bind,src=/tmp/porter-ghidra-fixture,dst=/work/input.bin,readonly \
+            --mount type=bind,src=/tmp/porter-ghidra-output,dst=/work/output \
+            porter-ghidra-worker \
+            --input /work/input.bin \
+            --output /work/output \
+            --timeout 1200 \
+            --max-cpu 2
+
+      - name: Verify Ghidra report and project output
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("/tmp/porter-ghidra-output")
+          report = json.loads((root / "report.json").read_text())
+          assert report["engine"] == "Ghidra Headless", report
+          assert report["status"] == "COMPLETED", report
+          assert report["input_sha256"], report
+          assert (root / "stdout.log").exists()
+          assert (root / "stderr.log").exists()
+          assert (root / "project").is_dir()
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Upload Ghidra smoke-test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghidra-headless-smoke-test
+          path: /tmp/porter-ghidra-output/
+          if-no-files-found: warn
+          retention-days: 7
