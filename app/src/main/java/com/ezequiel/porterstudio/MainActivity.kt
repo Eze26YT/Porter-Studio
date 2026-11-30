@@ -385,7 +385,7 @@ class MainActivity : Activity() {
                 )
                 activeBackendJobId = result.jobId
                 runOnUiThread {
-                    report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO FINALIZADO\\n\\nID: ${result.jobId}\\nEstado: ${result.state}\\n\\n${result.message}" +
+                    report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO FINALIZADO\\n\\nID: ${result.jobId}\\nEstado: ${friendlyState(result.state)}\\n\\n${hideEngineInternals(result.message)}" +
                         (result.report?.let { "\\n\\nINFORME TÉCNICO\\n\\n${hideEngineInternals(it)}" } ?: "")
                 }
             } catch (e: Exception) {
@@ -395,7 +395,7 @@ class MainActivity : Activity() {
             }
         }.start()
     }
-    private fun friendlyProgress(raw: String): String {
+    private fun friendlyState(state: String): String = when (state) {\n        "QUEUED" -> "En cola"\n        "RUNNING" -> "En proceso"\n        "NEEDS_INPUT" -> "Necesita revisión"\n        "COMPLETED" -> "Finalizado"\n        "FAILED" -> "No se pudo completar"\n        "CANCELLED" -> "Cancelado"\n        "BLOCKED" -> "Pendiente de requisitos"\n        else -> state\n    }\n\n    private fun friendlyProgress(raw: String): String {
         val stateLabels = mapOf(
             "QUEUED" to "En cola",
             "RUNNING" to "En proceso",
