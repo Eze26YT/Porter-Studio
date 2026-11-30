@@ -1,0 +1,140 @@
+name: Porter Studio Cloud Engine
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Engine profile to provision and test
+        required: true
+        type: choice
+        options:
+          - android_native
+          - multimedia
+          - flash
+          - reverse_engineering
+          - compatibility
+          - xbox360
+          - diagnostics
+      project_url:
+        description: Optional public source repository URL (leave empty for toolchain test)
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Provision cloud engine · ${{ inputs.profile }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Porter Studio
+        uses: actions/checkout@v4
+
+      - name: Install common utilities
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git curl jq unzip zip python3 python3-pip openjdk-17-jdk
+
+      - name: Provision selected tool profile
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -euo pipefail
+          case "$PROFILE" in
+            android_native)
+              sudo apt-get install -y build-essential clang llvm cmake ninja-build pkg-config
+              ;;
+            multimedia)
+              sudo apt-get install -y ffmpeg build-essential cmake ninja-build pkg-config libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev
+              ;;
+            flash)
+              sudo apt-get install -y nodejs npm
+              mkdir -p "$RUNNER_TEMP/ruffle-web"
+              curl -fsSL https://unpkg.com/@ruffle-rs/ruffle -o "$RUNNER_TEMP/ruffle-web/ruffle.js" || true
+              ;;
+            reverse_engineering)
+              sudo apt-get install -y file binutils
+              mkdir -p "$RUNNER_TEMP/port-tools"
+              JADX_API="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest)"
+              JADX_URL="$(echo "$JADX_API" | jq -r '.assets[] | select(.name | endswith(".zip")) | .browser_download_url' | head -n 1)"
+              if [ -n "$JADX_URL" ] && [ "$JADX_URL" != "null" ]; then
+                curl -fsSL "$JADX_URL" -o "$RUNNER_TEMP/jadx.zip"
+                unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/port-tools/jadx"
+              fi
+              APKTOOL_VERSION="2.10.0"
+              curl -fsSL "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar" -o "$RUNNER_TEMP/port-tools/apktool.jar"
+              ;;
+            compatibility)
+              sudo apt-get install -y qemu-user qemu-user-static binfmt-support
+              ;;
+            xbox360)
+              sudo apt-get install -y build-essential cmake ninja-build clang llvm git
+              echo "XenonRecomp source build is not started in this provisioning phase; dependencies are prepared." | tee "$RUNNER_TEMP/xenonrecomp-status.txt"
+              ;;
+            diagnostics)
+              sudo apt-get install -y build-essential clang llvm cmake ninja-build ffmpeg qemu-user file binutils
+              ;;
+            *)
+              echo "Unknown profile: $PROFILE" >&2
+              exit 2
+              ;;
+          esac
+
+      - name: Optional checkout public project
+        if: ${{ inputs.project_url != '' }}
+        env:
+          PROJECT_URL: ${{ inputs.project_url }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "$PROJECT_URL" "$RUNNER_TEMP/target-project"
+          echo "Project checkout completed: $PROJECT_URL"
+
+      - name: Run engine diagnostics
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -euo pipefail
+          mkdir -p porter-engine-report
+          {
+            echo "# Porter Studio Cloud Engine"
+            echo
+            echo "- Profile: $PROFILE"
+            echo "- Runner: $RUNNER_OS / $RUNNER_ARCH"
+            echo "- Timestamp (UTC): $(date -u +%FT%TZ)"
+            echo
+            echo "## Tool availability"
+            for tool in git curl jq unzip python3 java clang clang++ llvm-config cmake ninja ffmpeg qemu-x86_64 qemu-aarch64 node npm; do
+              if command -v "$tool" >/dev/null 2>&1; then
+                printf '\n### %s\n' "$tool"
+                "$tool" --version 2>&1 | head -n 3 || true
+                echo "Path: $(command -v "$tool")"
+              else
+                echo "- $tool: not installed for this profile"
+              fi
+            done
+            echo
+            echo "## Project"
+            if [ -d "$RUNNER_TEMP/target-project" ]; then
+              echo "Public repository checked out."
+              find "$RUNNER_TEMP/target-project" -maxdepth 2 -type f | head -n 100
+            else
+              echo "No project source provided. This run validates the selected engine/toolchain."
+            fi
+          } | tee porter-engine-report/engine-report.md
+          cp "$RUNNER_TEMP/xenonrecomp-status.txt" porter-engine-report/ 2>/dev/null || true
+          cp "$RUNNER_TEMP/port-tools/apktool.jar" porter-engine-report/ 2>/dev/null || true
+
+      - name: Upload engine report and provisioned extras
+        uses: actions/upload-artifact@v4
+        with:
+          name: porter-studio-engine-${{ inputs.profile }}-report
+          path: |
+            porter-engine-report/
+            ${{ runner.temp }}/port-tools/
+            ${{ runner.temp }}/ruffle-web/
+          if-no-files-found: warn
+          retention-days: 14
