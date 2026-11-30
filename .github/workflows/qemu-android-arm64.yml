@@ -75,7 +75,7 @@ jobs:
           source = recipe.read_text()
           start = source.index("TERMUX_PKG_VERSION=(")
           end = source.index("TERMUX_PKG_AUTO_UPDATE=false", start)
-          source = source[:start] + """TERMUX_PKG_VERSION="6.5.20240831"
+          source = source[:start] + "\t# GIR generation is disabled for this QEMU-only runtime build.\n" + source[end + len("\n\t)"): ]
           TERMUX_PKG_REVISION=2
           TERMUX_PKG_SRCURL="https://github.com/ThomasDickey/ncurses-snapshots/archive/${_SNAPSHOT_COMMIT}.tar.gz"
           TERMUX_PKG_SHA256=ec6122c3b8ab930d1477a1dbfd90299e9f715555a98b6e6805d5ae1b0d72becd
@@ -127,15 +127,15 @@ jobs:
           source = recipe.read_text()
           source = source.replace("TERMUX_PKG_DISABLE_GIR=false", "TERMUX_PKG_DISABLE_GIR=true", 1)
           source = source.replace("-Dintrospection=enabled", "-Dintrospection=disabled", 1)
-          marker = "\\t# Running a subshell to not mess with variables\\n\\t(\\n\\t\\t# Building `gobject-introspection` and installing it to temporary directory"
+          marker = "\t# Running a subshell to not mess with variables\n\t(\n\t\t# Building \`gobject-introspection\` and installing it to temporary directory"
           start = source.find(marker)
           if start < 0:
               raise SystemExit("Could not locate GLib nested gobject-introspection build block")
-          end_marker = "\\n\\t)\\n\\t\\n\\t# Place the GIR files inside the root of the GIR directory (gir/.) of the package"
+          end_marker = "\n\t)\n\t\n\t# Place the GIR files inside the root of the GIR directory (gir/.) of the package"
           end = source.find(end_marker, start)
           if end < 0:
               raise SystemExit("Could not locate end of GLib nested gobject-introspection build block")
-          source = source[:start] + "\\t# GIR generation is disabled for this QEMU-only runtime build.\\n" + source[end + len("\\n\\t)"):]
+          source = source[:start] + "\t# GIR generation is disabled for this QEMU-only runtime build.\n" + source[end + len("\n\t)"): ]
           recipe.write_text(source)
           if "TERMUX_PKG_DISABLE_GIR=true" not in source or "Building `gobject-introspection`" in source:
               raise SystemExit("GLib GIR disable patch validation failed")
