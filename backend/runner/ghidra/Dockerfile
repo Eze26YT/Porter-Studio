@@ -24,6 +24,7 @@ RUN apt-get update \
     && mkdir -p /work && chown -R porter:porter /opt/porter /work "$GHIDRA_HOME"
 
 COPY --chown=porter:porter backend/app/engines/ghidra.py /opt/porter/ghidra_adapter.py
+COPY --chown=porter:porter backend/runner/ghidra/PorterReport.java /opt/porter/scripts/PorterReport.java
 USER porter
 ENV HOME=/work GHIDRA_MAXMEM=2G GHIDRA_HEADLESS_MAXMEM=2G
 WORKDIR /work
