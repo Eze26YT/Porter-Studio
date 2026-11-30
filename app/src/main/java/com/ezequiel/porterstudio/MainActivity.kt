@@ -210,6 +210,9 @@ class MainActivity : Activity() {
 
     private fun analyze(uri: Uri) {
         chooseButton.isEnabled = false
+        portButton.visibility = View.GONE
+        lastPortingInput = null
+        lastAnalysisReport = ""
         report.text = "ANALIZANDO ARCHIVO…"
         try {
             val name = queryName(uri)
