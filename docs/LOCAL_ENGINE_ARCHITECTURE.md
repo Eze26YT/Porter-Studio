@@ -40,13 +40,15 @@ Una prueba PTRACE positiva es solo un prerrequisito parcial: no demuestra que PR
 PRoot solo será aceptado si supera pruebas reales de compatibilidad con el sandbox Android, procesos, señales, almacenamiento y rendimiento. Evaluar también qué componentes deben compilarse específicamente para Android/Bionic.
 
 
-### Etapa 2B — ejecutar un ELF ARM64 desde almacenamiento privado
+### Etapa 2B — ejecutar ELF ARM64 desde almacenamiento de la app
 
-Compilar con Android NDK un ejecutable mínimo para ARM64, empaquetarlo como asset, copiarlo al directorio privado de Porter Studio y probar `execve()`. Registrar si el sistema permite ejecutarlo, el error del sistema cuando no, stdout y código de salida. Esta prueba separa la capacidad de ejecutar comandos del sistema Android de la capacidad de ejecutar binarios propios desde `filesDir`. Un resultado positivo solo valida ELF Android/Bionic; no demuestra que un ELF Linux/glibc pueda ejecutarse.
+**Resultado confirmado en Samsung Galaxy A16:** el ELF mínimo compilado con Android NDK se ejecutó desde `filesDir` con `execve()` bloqueado (`EACCES`, errno 13). El mismo tipo de ejecutable, empaquetado en el APK bajo `lib/arm64-v8a` y extraído por Android a `nativeLibraryDir`, sí se ejecutó correctamente: `PORTER_PRIVATE_EXEC_OK`, `exit_code=0`, con stdout `PORTER_PRIVATE_EXEC_BINARY_OK` y `runtime=Android NDK ARM64 executable`. JNI, PTRACE sobre un hijo y `fork()`/`execve()` de `/system/bin/toybox true` también dieron resultados positivos.
+
+Conclusión limitada: el dispositivo permite ejecutar este ELF Android/Bionic desde `nativeLibraryDir`, pero no desde el directorio de archivos privados probado. Esto no demuestra que un ELF Linux/glibc, PRoot ni Ghidra puedan ejecutarse. No usar `nativeLibraryDir` como almacenamiento de motores descargados: la ubicación es administrada por Android y se debe validar por separado cualquier estrategia de instalación/actualización.
 
 ### Etapa 3 — validar PRoot sin rootfs completo
 
-Compilar o adaptar una versión de PRoot para Android/Bionic y probarla primero con un entorno mínimo y descartable. Comprobar ejecución del propio PRoot, interceptores ptrace, llamadas al sistema, señales, rutas, permisos y acceso al almacenamiento privado. No descargar una distribución completa hasta que una prueba mínima funcione en el dispositivo. Si no puede ejecutarse desde el sandbox, investigar una implementación Android/Bionic alternativa sin prometer compatibilidad glibc.
+Siguiente experimento: compilar una versión mínima de PRoot específicamente para Android/Bionic con el NDK, empaquetarla en el APK como binario nativo y ejecutarla desde `nativeLibraryDir`. Primero verificar que arranca y muestra su versión/ayuda; después intentar un comando trivial en un directorio de prueba vacío. No incorporar todavía un rootfs glibc ni Ghidra. Si esta prueba supera el arranque, seguir con las pruebas de interceptores ptrace, llamadas al sistema, señales, rutas, permisos y acceso al almacenamiento privado. Compilar o adaptar una versión de PRoot para Android/Bionic y probarla primero con un entorno mínimo y descartable. Comprobar ejecución del propio PRoot, interceptores ptrace, llamadas al sistema, señales, rutas, permisos y acceso al almacenamiento privado. No descargar una distribución completa hasta que una prueba mínima funcione en el dispositivo. Si no puede ejecutarse desde el sandbox, investigar una implementación Android/Bionic alternativa sin prometer compatibilidad glibc.
 
 ### Etapa 4 — Ghidra local
 
