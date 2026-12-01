@@ -24,3 +24,18 @@ if(DEFINED PORTER_PROBE_JNILIBS_DIR AND NOT PORTER_PROBE_JNILIBS_DIR STREQUAL ""
 else()
     message(FATAL_ERROR "PORTER_PROBE_JNILIBS_DIR was not provided by Gradle")
 endif()
+
+
+// Freestanding ARM64 ELF used as a guest executable inside PRoot. It has no
+// PT_INTERP and makes only write/exit syscalls, isolating PRoot from Bionic.
+add_executable(porter_proot_guest_probe proot_guest_probe.c)
+set_target_properties(porter_proot_guest_probe PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+target_compile_options(porter_proot_guest_probe PRIVATE -Wall -Wextra -Werror -fno-stack-protector)
+target_link_options(porter_proot_guest_probe PRIVATE -nostdlib -static -Wl,-e,_start -Wl,--build-id=none)
+add_custom_command(TARGET porter_proot_guest_probe POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:porter_proot_guest_probe>" "${PORTER_PROBE_ABI_DIR}/libporter_proot_guest_probe.so"
+    COMMENT "Packaging freestanding ARM64 PRoot guest probe"
+    VERBATIM
+)
