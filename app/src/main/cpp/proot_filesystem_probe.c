@@ -17,9 +17,26 @@ static const char fail_chmod[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nfchmod faile
 static const char fail_rename[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrenameat failed\n";
 static const char fail_unlink[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nunlinkat failed\n";
 static const char fail_rmdir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrmdir failed\n";
-static const char fail_getdents[] = "PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\ngetdents64 raw return=";
-static const char fail_getdents_zero[] = "\nresult was zero (empty directory or EOF)\n";
-static const char fail_getdents_suffix[] = "\n";
+static void emit_getdents_result(long value) {
+    char out[112];
+    const char prefix[] = "PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\\ngetdents64 raw return=";
+    const char zero[] = " (zero bytes)\\n";
+    const char end[] = "\\n";
+    unsigned long n = 0, start, digits = 0, v;
+    while (prefix[n]) { out[n] = prefix[n]; ++n; }
+    if (value < 0) { out[n++] = '-'; v = (unsigned long)(-value); }
+    else v = (unsigned long)value;
+    start = n;
+    do { out[n++] = (char)('0' + (v % 10)); v /= 10; ++digits; } while (v && n < sizeof(out) - 16);
+    for (unsigned long i = 0; i < digits / 2; ++i) {
+        char t = out[start + i];
+        out[start + i] = out[start + digits - 1 - i];
+        out[start + digits - 1 - i] = t;
+    }
+    const char *tail = value == 0 ? zero : end;
+    for (unsigned long i = 0; tail[i]; ++i) out[n++] = tail[i];
+    emit(out, n);
+}
 static const char fail_entry[] = "PORTER_PROOT_FILESYSTEM_ENTRY_FAIL\ngetdents64 returned data but before.txt was not detected\n";
 
 static inline long syscall1(long n, long a) {
@@ -58,15 +75,7 @@ static inline long syscall5(long n, long a, long b, long c, long d, long e) {
 static inline void emit(const char *s, unsigned long n) {
     (void)syscall3(64, 1, (long)s, (long)n);
 }
-static void emit_number(long value) {
-    char buf[24];
-    unsigned long n = 0;
-    unsigned long v;
-    if (value < 0) { emit("-", 1); v = (unsigned long)(-value); }
-    else v = (unsigned long)value;
-    do { buf[n++] = (char)("0"[0] + (v % 10)); v /= 10; } while (v && n < sizeof(buf));
-    while (n) emit(&buf[--n], 1);
-}
+
 __attribute__((noreturn)) static inline void finish(long code) {
     (void)syscall1(93, code);
     __builtin_unreachable();
@@ -118,10 +127,7 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall1(57, dirfd);
         (void)syscall3(35, -100, (long)old_path, 0);
         (void)syscall3(35, -100, (long)dir, 0x200);
-        emit(fail_getdents, length(fail_getdents));
-        emit_number(bytes);
-        if (bytes == 0) emit(fail_getdents_zero, length(fail_getdents_zero));
-        else emit(fail_getdents_suffix, length(fail_getdents_suffix));
+        emit_getdents_result(bytes);
         finish(8);
     }
     long pos = 0;
