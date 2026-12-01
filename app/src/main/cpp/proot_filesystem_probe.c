@@ -17,7 +17,9 @@ static const char fail_chmod[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nfchmod faile
 static const char fail_rename[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrenameat failed\n";
 static const char fail_unlink[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nunlinkat failed\n";
 static const char fail_rmdir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrmdir failed\n";
-static const char fail_getdents[] = "PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\ngetdents64 returned an error or zero bytes\n";
+static const char fail_getdents[] = "PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\ngetdents64 raw return=";
+static const char fail_getdents_zero[] = "\nresult was zero (empty directory or EOF)\n";
+static const char fail_getdents_suffix[] = "\n";
 static const char fail_entry[] = "PORTER_PROOT_FILESYSTEM_ENTRY_FAIL\ngetdents64 returned data but before.txt was not detected\n";
 
 static inline long syscall1(long n, long a) {
@@ -55,6 +57,15 @@ static inline long syscall5(long n, long a, long b, long c, long d, long e) {
 }
 static inline void emit(const char *s, unsigned long n) {
     (void)syscall3(64, 1, (long)s, (long)n);
+}
+static void emit_number(long value) {
+    char buf[24];
+    unsigned long n = 0;
+    unsigned long v;
+    if (value < 0) { emit("-", 1); v = (unsigned long)(-value); }
+    else v = (unsigned long)value;
+    do { buf[n++] = (char)("0"[0] + (v % 10)); v /= 10; } while (v && n < sizeof(buf));
+    while (n) emit(&buf[--n], 1);
 }
 __attribute__((noreturn)) static inline void finish(long code) {
     (void)syscall1(93, code);
@@ -107,7 +118,11 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall1(57, dirfd);
         (void)syscall3(35, -100, (long)old_path, 0);
         (void)syscall3(35, -100, (long)dir, 0x200);
-        emit(fail_getdents, length(fail_getdents)); finish(8);
+        emit(fail_getdents, length(fail_getdents));
+        emit_number(bytes);
+        if (bytes == 0) emit(fail_getdents_zero, length(fail_getdents_zero));
+        else emit(fail_getdents_suffix, length(fail_getdents_suffix));
+        finish(8);
     }
     long pos = 0;
     while (pos < bytes) {
