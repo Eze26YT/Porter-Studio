@@ -40,6 +40,10 @@ Una prueba PTRACE positiva es solo un prerrequisito parcial: no demuestra que PR
 PRoot solo será aceptado si supera pruebas reales de compatibilidad con el sandbox Android, procesos, señales, almacenamiento y rendimiento. Evaluar también qué componentes deben compilarse específicamente para Android/Bionic.
 
 
+### Etapa 2B — ejecutar un ELF ARM64 desde almacenamiento privado
+
+Compilar con Android NDK un ejecutable mínimo para ARM64, empaquetarlo como asset, copiarlo al directorio privado de Porter Studio y probar `execve()`. Registrar si el sistema permite ejecutarlo, el error del sistema cuando no, stdout y código de salida. Esta prueba separa la capacidad de ejecutar comandos del sistema Android de la capacidad de ejecutar binarios propios desde `filesDir`. Un resultado positivo solo valida ELF Android/Bionic; no demuestra que un ELF Linux/glibc pueda ejecutarse.
+
 ### Etapa 3 — validar PRoot sin rootfs completo
 
 Compilar o adaptar una versión de PRoot para Android/Bionic y probarla primero con un entorno mínimo y descartable. Comprobar ejecución del propio PRoot, interceptores ptrace, llamadas al sistema, señales, rutas, permisos y acceso al almacenamiento privado. No descargar una distribución completa hasta que una prueba mínima funcione en el dispositivo. Si no puede ejecutarse desde el sandbox, investigar una implementación Android/Bionic alternativa sin prometer compatibilidad glibc.
