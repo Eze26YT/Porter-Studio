@@ -7,7 +7,9 @@ static const char success[] =
     "PORTER_PROOT_FILESYSTEM_IO_OK\n"
     "create=ok\nwrite=ok\nreadback=ok\nunlink=ok\n"
     "PORTER_PROOT_FILESYSTEM_DIRS_OK\n"
-    "mkdir=ok\ncreate_in_dir=ok\nchmod=ok\nrename=ok\nunlink=ok\nrmdir=ok\n";
+    "mkdir=ok\ncreate_in_dir=ok\nchmod=ok\nrename=ok\nunlink=ok\nrmdir=ok\n"
+    "PORTER_PROOT_FILESYSTEM_LIST_OK\n"
+    "getdents64=ok\nentry_detected=ok\n";
 static const char fail_dir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nmkdirat failed\n";
 static const char fail_open[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nopenat failed\n";
 static const char fail_write[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nwrite failed\n";
@@ -88,6 +90,38 @@ __attribute__((noreturn)) void _start(void) {
         emit(fail_chmod, length(fail_chmod)); finish(4);
     }
     (void)syscall1(57, fd);
+    // List directory contents using getdents64 and confirm the expected entry.
+    long dirfd = syscall4(56, -100, (long)dir, 0x10000 | 0x80000, 0);
+    if (dirfd < 0) {
+        (void)syscall1(57, fd);
+        (void)syscall3(35, -100, (long)old_path, 0);
+        (void)syscall3(35, -100, (long)dir, 0x200);
+        emit(fail_list, length(fail_list)); finish(8);
+    }
+    char entries[512];
+    long bytes = syscall3(61, dirfd, (long)entries, sizeof(entries));
+    int found = 0;
+    if (bytes > 0) {
+        long pos = 0;
+        while (pos < bytes) {
+            // linux_dirent64: name begins at byte 19; d_reclen at byte 16.
+            unsigned short reclen = *(unsigned short *)(entries + pos + 16);
+            const char *name = entries + pos + 19;
+            if (reclen < 20 || pos + reclen > bytes) break;
+            if (name[0] == 'b' && name[1] == 'e' && name[2] == 'f' &&
+                name[3] == 'o' && name[4] == 'r' && name[5] == 'e' &&
+                name[6] == '.' && name[7] == 't' && name[8] == 'x' &&
+                name[9] == 't' && name[10] == 0) found = 1;
+            pos += reclen;
+        }
+    }
+    (void)syscall1(57, dirfd);
+    if (!found) {
+        (void)syscall1(57, fd);
+        (void)syscall3(35, -100, (long)old_path, 0);
+        (void)syscall3(35, -100, (long)dir, 0x200);
+        emit(fail_list, length(fail_list)); finish(9);
+    }
     // renameat(AT_FDCWD, old_path, AT_FDCWD, new_path)
     if (syscall5(38, -100, (long)old_path, -100, (long)new_path, 0) < 0) {
         (void)syscall3(35, -100, (long)old_path, 0);
