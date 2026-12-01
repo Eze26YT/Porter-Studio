@@ -17,11 +17,12 @@ static const char fail_chmod[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nfchmod faile
 static const char fail_rename[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrenameat failed\n";
 static const char fail_unlink[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nunlinkat failed\n";
 static const char fail_rmdir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrmdir failed\n";
+static inline void emit(const char *s, unsigned long n);
 static void emit_getdents_result(long value) {
     char out[112];
-    const char prefix[] = "PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\\ngetdents64 raw return=";
-    const char zero[] = " (zero bytes)\\n";
-    const char end[] = "\\n";
+    const char prefix[] = "PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\ngetdents64 raw return=";
+    const char zero[] = " (zero bytes)\n";
+    const char end[] = "\n";
     unsigned long n = 0, start, digits = 0, v;
     while (prefix[n]) { out[n] = prefix[n]; ++n; }
     if (value < 0) { out[n++] = '-'; v = (unsigned long)(-value); }
