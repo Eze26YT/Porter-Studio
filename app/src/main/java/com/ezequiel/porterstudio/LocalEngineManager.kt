@@ -241,16 +241,16 @@ internal object LocalEngineManagerDialog {
                     val message = try {
                         val test = LocalEngineInstaller.runSelfTest(context)
                         buildString {
-                            append("PRUEBA DEL INSTALADOR LOCAL\\n\\n")
+                            append("PRUEBA DEL INSTALADOR LOCAL\n\n")
                             append("Instalación y SHA-256: ")
                             append(if (test.installedAndVerified) "CORRECTOS" else "FALLÓ")
-                            append("\\nDetección de alteraciones: ")
+                            append("\nDetección de alteraciones: ")
                             append(if (test.tamperingDetected) "CORRECTA" else "FALLÓ")
-                            append("\\nLimpieza de archivos de prueba: ")
+                            append("\nLimpieza de archivos de prueba: ")
                             append(if (test.temporaryDataCleaned) "CORRECTA" else "REVISAR")
-                            append("\\n\\nDiagnóstico: ")
+                            append("\n\nDiagnóstico: ")
                             append(test.diagnostic)
-                            append("\\n\\nSe utilizó un archivo de texto de prueba; no se descargó ni instaló ningún motor real.")
+                            append("\n\nSe utilizó un archivo de texto de prueba; no se descargó ni instaló ningún motor real.")
                         }
                     } catch (error: Exception) {
                         "PRUEBA DEL INSTALADOR FALLIDA\\n\\n" +
