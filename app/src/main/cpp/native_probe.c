@@ -554,6 +554,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         char *argv[20];
         int ai = 0;
         argv[ai++] = (char *) "porter-proot";
+        argv[ai++] = (char *) "-0"; /* Simulate root inside Debian so dpkg/apt can manage packages. */
         argv[ai++] = (char *) "-v";
         argv[ai++] = (char *) "2";
         argv[ai++] = (char *) "-r";
@@ -843,6 +844,7 @@ Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeStartSession(
         char *argv[24];
         int ai = 0;
         argv[ai++] = (char *) "porter-proot";
+        argv[ai++] = (char *) "-0"; /* Simulate root inside Debian; Android itself remains unrooted. */
         argv[ai++] = (char *) "-r";
         argv[ai++] = (char *) rootfs;
         argv[ai++] = (char *) "-b";
