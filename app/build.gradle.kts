@@ -1,7 +1,10 @@
+import org.gradle.api.tasks.Copy
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
 android {
     namespace = "com.ezequiel.porterstudio"
     compileSdk = 35
@@ -23,6 +26,21 @@ android {
     }
     ndkVersion = "27.2.12479018"
 }
+
+val nativeProbeAssetsDir = layout.buildDirectory.dir("generated/nativeProbeAssets")
+
+android.sourceSets.getByName("main").assets.srcDir(nativeProbeAssetsDir)
+
+val copyNativeProbeToAssets = tasks.register<Copy>("copyNativeProbeToAssets") {
+    dependsOn("externalNativeBuildDebug")
+    from(layout.buildDirectory.file("generated/nativeProbeBin/porter_native_probe"))
+    into(nativeProbeAssetsDir)
+}
+
+tasks.matching { it.name == "mergeDebugAssets" }.configureEach {
+    dependsOn(copyNativeProbeToAssets)
+}
+
 dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
