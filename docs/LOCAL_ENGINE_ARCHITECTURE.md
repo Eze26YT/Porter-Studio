@@ -40,8 +40,6 @@ Una prueba PTRACE positiva es solo un prerrequisito parcial: no demuestra que PR
 PRoot solo será aceptado si supera pruebas reales de compatibilidad con el sandbox Android, procesos, señales, almacenamiento y rendimiento. Evaluar también qué componentes deben compilarse específicamente para Android/Bionic.
 
 
-Comparar y probar opciones de entorno Linux ARM64 sin aplicación externa. PRoot solo será aceptado si supera pruebas reales de compatibilidad con el sandbox Android, procesos, señales, almacenamiento y rendimiento. Evaluar también qué componentes deben compilarse específicamente para Android/Bionic.
-
 ### Etapa 3 — Ghidra local
 
 Reutilizar Ghidra 12.2, scripts y exportador ya probados en Ubuntu como referencia funcional. Antes de prometer integración, demostrar que su runtime Java y los binarios nativos del decompilador pueden ejecutarse en la arquitectura elegida. Si se requiere adaptar o recompilar componentes, documentarlo.
