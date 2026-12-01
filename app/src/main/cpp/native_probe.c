@@ -548,7 +548,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
             _exit(126);
         }
         close(stdout_pipe[1]);
-        char *argv[12];
+        char *argv[20];
         int ai = 0;
         argv[ai++] = (char *) "porter-proot";
         argv[ai++] = (char *) "-v";
@@ -561,6 +561,10 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
             /* Modern Android may resolve linker64 through /apex/com.android.runtime. */
             argv[ai++] = (char *) "-b";
             argv[ai++] = (char *) "/apex:/apex";
+            argv[ai++] = (char *) "-b";
+            argv[ai++] = (char *) "/dev:/dev";
+            argv[ai++] = (char *) "-b";
+            argv[ai++] = (char *) "/proc:/proc";
         }
         argv[ai++] = (char *) command;
         if (argument != NULL && argument[0] != '\0')
@@ -748,4 +752,17 @@ failed:
              "PORTER_PTRACE_ADVANCED_FAILED\nstage=%d\nerrno=%d\nerror=%s",
              stage, saved, strerror(saved));
     return (*env)->NewStringUTF(env, output);
+}
+
+
+/* Public JNI entry point for the Debian terminal. It reuses the same
+ * bounded, diagnostic-capturing PRoot runner exercised by native probes. */
+JNIEXPORT jstring JNICALL
+Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeRunCommand(
+        JNIEnv *env, jobject thiz, jstring executable_path, jstring loader_path,
+        jstring rootfs_path, jstring temp_path, jstring command_path,
+        jstring command_arg, jboolean bind_system) {
+    return Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotCommand(
+            env, thiz, executable_path, loader_path, rootfs_path, temp_path,
+            command_path, command_arg, bind_system);
 }
