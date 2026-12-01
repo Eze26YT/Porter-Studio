@@ -552,6 +552,9 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         if (bind_system == JNI_TRUE) {
             argv[ai++] = (char *) "-b";
             argv[ai++] = (char *) "/system:/system";
+            /* Modern Android may resolve linker64 through /apex/com.android.runtime. */
+            argv[ai++] = (char *) "-b";
+            argv[ai++] = (char *) "/apex:/apex";
         }
         argv[ai++] = (char *) command;
         if (argument != NULL && argument[0] != '\0')
