@@ -4,6 +4,9 @@
 #include <sys/utsname.h>
 #include <errno.h>
 #include <sys/ptrace.h>
+#include <sys/uio.h>
+#include <linux/elf.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <signal.h>
@@ -594,5 +597,87 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         snprintf(output, sizeof(output),
                  "PORTER_PROOT_COMMAND_INCONCLUSIVE\nunknown child status\n%s", captured);
     }
+    return (*env)->NewStringUTF(env, output);
+}
+
+
+/*
+ * Checks the ARM64 ptrace operations PRoot actually relies on:
+ * syscall-stop, GETREGSET(NT_PRSTATUS), and GET/SETREGSET(NT_ARM_SYSTEM_CALL).
+ * The child repeatedly enters getpid() so the tracer can observe a syscall stop.
+ */
+JNIEXPORT jstring JNICALL
+Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtraceAdvanced(
+        JNIEnv *env, jobject thiz) {
+    (void) thiz;
+    char output[768];
+    int status = 0;
+    int stage = 0;
+    int saved = 0;
+    pid_t child = fork();
+
+    if (child < 0) {
+        snprintf(output, sizeof(output),
+                 "PORTER_PTRACE_ADVANCED_UNAVAILABLE\\nfork failed: %s (errno=%d)",
+                 strerror(errno), errno);
+        return (*env)->NewStringUTF(env, output);
+    }
+    if (child == 0) {
+        for (;;) (void) syscall(SYS_getpid);
+    }
+
+    if (ptrace(PTRACE_ATTACH, child, NULL, NULL) != 0) {
+        saved = errno; stage = 1; goto failed;
+    }
+    do { if (waitpid(child, &status, 0) < 0 && errno == EINTR) continue; else break; } while (1);
+    if (!WIFSTOPPED(status)) { saved = EPROTO; stage = 2; goto failed; }
+
+    if (ptrace(PTRACE_SETOPTIONS, child, NULL, (void *) PTRACE_O_TRACESYSGOOD) != 0) {
+        saved = errno; stage = 3; goto failed;
+    }
+    if (ptrace(PTRACE_SYSCALL, child, NULL, NULL) != 0) {
+        saved = errno; stage = 4; goto failed;
+    }
+    do { if (waitpid(child, &status, 0) < 0 && errno == EINTR) continue; else break; } while (1);
+    if (!WIFSTOPPED(status) || WSTOPSIG(status) != (SIGTRAP | 0x80)) {
+        saved = EPROTO; stage = 5; goto failed;
+    }
+
+    {
+        unsigned char registers[1024];
+        struct iovec regs_iov = { .iov_base = registers, .iov_len = sizeof(registers) };
+        if (ptrace(PTRACE_GETREGSET, child, (void *) (uintptr_t) NT_PRSTATUS, &regs_iov) != 0) {
+            saved = errno; stage = 6; goto failed;
+        }
+    }
+
+    {
+        long syscall_number = 0;
+        struct iovec syscall_iov = { .iov_base = &syscall_number, .iov_len = sizeof(syscall_number) };
+        if (ptrace(PTRACE_GETREGSET, child, (void *) (uintptr_t) NT_ARM_SYSTEM_CALL, &syscall_iov) != 0) {
+            saved = errno; stage = 7; goto failed;
+        }
+        if (syscall_iov.iov_len != sizeof(syscall_number)) {
+            saved = EPROTO; stage = 8; goto failed;
+        }
+        if (ptrace(PTRACE_SETREGSET, child, (void *) (uintptr_t) NT_ARM_SYSTEM_CALL, &syscall_iov) != 0) {
+            saved = errno; stage = 9; goto failed;
+        }
+    }
+
+    (void) ptrace(PTRACE_DETACH, child, NULL, NULL);
+    kill(child, SIGKILL);
+    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+    snprintf(output, sizeof(output),
+             "PORTER_PTRACE_ADVANCED_OK\\nPTRACE_SYSCALL=OK\\nPTRACE_GETREGSET_NT_PRSTATUS=OK\\nPTRACE_GETREGSET_NT_ARM_SYSTEM_CALL=OK\\nPTRACE_SETREGSET_NT_ARM_SYSTEM_CALL=OK");
+    return (*env)->NewStringUTF(env, output);
+
+failed:
+    (void) ptrace(PTRACE_DETACH, child, NULL, NULL);
+    kill(child, SIGKILL);
+    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+    snprintf(output, sizeof(output),
+             "PORTER_PTRACE_ADVANCED_FAILED\\nstage=%d\\nerrno=%d\\nerror=%s",
+             stage, saved, strerror(saved));
     return (*env)->NewStringUTF(env, output);
 }
