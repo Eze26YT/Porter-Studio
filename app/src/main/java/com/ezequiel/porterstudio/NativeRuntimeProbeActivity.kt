@@ -341,21 +341,21 @@ class NativeRuntimeProbeActivity : Activity() {
             val loader = File(nativeDir, "libporter_proot_loader.so")
             val payload = File(nativeDir, "libporter_proot_filesystem_probe.so")
             if (!proot.isFile || !loader.isFile || !payload.isFile) {
-                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\nNo se encontró PRoot o el ELF de prueba de filesystem."
+                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\nNo se encontró PRoot o el ELF de prueba de filesystem."
             }
             val rootfs = File(filesDir, "proot-lab-rootfs")
             val binDir = File(rootfs, "bin")
             val tempDir = File(filesDir, "proot-tmp")
             if (!binDir.mkdirs() && !binDir.isDirectory) {
-                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\nNo se pudo preparar /bin del rootfs."
+                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\nNo se pudo preparar /bin del rootfs."
             }
             if (!tempDir.mkdirs() && !tempDir.isDirectory) {
-                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\nNo se pudo preparar el directorio temporal."
+                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\nNo se pudo preparar el directorio temporal."
             }
             val guest = File(binDir, "porter-filesystem-probe")
             payload.copyTo(guest, overwrite = true)
             if (!guest.setExecutable(true, true)) {
-                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\nNo se pudo marcar el ELF como ejecutable."
+                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\nNo se pudo marcar el ELF como ejecutable."
             }
             val result = nativeProbeProotCommand(
                 proot.absolutePath,
@@ -368,12 +368,12 @@ class NativeRuntimeProbeActivity : Activity() {
             )
             if (result.contains("PORTER_PROOT_COMMAND_OK") &&
                 result.contains("PORTER_PROOT_FILESYSTEM_IO_OK")) {
-                "PRUEBA FILESYSTEM ELF DENTRO DE PROOT: CORRECTA\\n$result"
+                "PRUEBA FILESYSTEM ELF DENTRO DE PROOT: CORRECTA\n$result"
             } else {
-                "PRUEBA FILESYSTEM ELF DENTRO DE PROOT: FALLÓ O NO CONCLUYENTE\\n$result"
+                "PRUEBA FILESYSTEM ELF DENTRO DE PROOT: FALLÓ O NO CONCLUYENTE\n$result"
             }
         } catch (e: Exception) {
-            "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+            "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
 
