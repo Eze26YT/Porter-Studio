@@ -80,17 +80,17 @@ class NativeRuntimeProbeActivity : Activity() {
             }
             val prootSection = when {
                 prootOutput.contains("PORTER_PROOT_START_OK") ->
-                    "PRUEBA PROOT ANDROID/ARM64: ARRANQUE CORRECTO\\n$prootOutput"
+                    "PRUEBA PROOT ANDROID/ARM64: ARRANQUE CORRECTO\n$prootOutput"
                 prootOutput.contains("PORTER_PROOT_EXEC_BLOCKED") ||
                     prootOutput.contains("PORTER_PROOT_START_FAILED") ||
                     prootOutput.contains("PORTER_PROOT_UNAVAILABLE") ->
-                    "PRUEBA PROOT ANDROID/ARM64: FALLÓ\\n$prootOutput"
+                    "PRUEBA PROOT ANDROID/ARM64: FALLÓ\n$prootOutput"
                 else ->
-                    "PRUEBA PROOT ANDROID/ARM64: INCONCLUSA\\n$prootOutput"
+                    "PRUEBA PROOT ANDROID/ARM64: INCONCLUSA\n$prootOutput"
             }
-            nativeSection + "\\n\\n" + ptraceSection + "\\n\\n" + execSection +
-                "\\n\\n" + packagedExecSection + "\\n\\n" + prootSection +
-                "\\n\\nLa prueba de PRoot solo consulta su versión. Todavía no valida interceptores, rootfs Linux/glibc ni Ghidra."
+            nativeSection + "\n\n" + ptraceSection + "\n\n" + execSection +
+                "\n\n" + packagedExecSection + "\n\n" + prootSection +
+                "\n\nLa prueba de PRoot solo consulta su versión. Todavía no valida interceptores, rootfs Linux/glibc ni Ghidra."
         } catch (e: UnsatisfiedLinkError) {
             "NO SE PUDO CARGAR LA BIBLIOTECA NATIVA\n\n" +
                 "Tipo: " + e.javaClass.simpleName +
@@ -125,14 +125,14 @@ class NativeRuntimeProbeActivity : Activity() {
             val executable = File(nativeDir, "libporter_proot.so")
             val loader = File(nativeDir, "libporter_proot_loader.so")
             if (!executable.isFile || !loader.isFile) {
-                return "PORTER_PROOT_INCONCLUSIVE\\nNo se encontraron los binarios PRoot empaquetados en nativeLibraryDir."
+                return "PORTER_PROOT_INCONCLUSIVE\nNo se encontraron los binarios PRoot empaquetados en nativeLibraryDir."
             }
             if (!executable.canExecute() || !loader.canExecute()) {
-                return "PORTER_PROOT_EXEC_BLOCKED\\nAndroid no marca PRoot o su loader como ejecutable."
+                return "PORTER_PROOT_EXEC_BLOCKED\nAndroid no marca PRoot o su loader como ejecutable."
             }
             nativeProbeProot(executable.absolutePath, loader.absolutePath)
         } catch (e: Exception) {
-            "PORTER_PROOT_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+            "PORTER_PROOT_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
 
