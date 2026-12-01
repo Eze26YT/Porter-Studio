@@ -167,7 +167,8 @@ internal object LocalEngineInstaller {
     data class SelfTestReport(
         val installedAndVerified: Boolean,
         val tamperingDetected: Boolean,
-        val temporaryDataCleaned: Boolean
+        val temporaryDataCleaned: Boolean,
+        val diagnostic: String
     )
 
     /**
@@ -179,6 +180,9 @@ internal object LocalEngineInstaller {
         val version = "test-" + System.currentTimeMillis().toString()
         var staging: File? = null
         var installed: File? = null
+        var validInstall = false
+        var tamperingDetected = false
+        var diagnostic = "La prueba no llegó a completar la instalación."
         try {
             staging = createStagingDirectory(context, engineId, version)
             val probe = File(staging, "probe.txt")
@@ -196,19 +200,17 @@ internal object LocalEngineInstaller {
                 expectedSha256 = mapOf("probe.txt" to expectedHash)
             )
             installed = File(report.installedDirectory)
-            val validInstall = report.filesVerified == 1 &&
-                report.totalBytes == sample.size.toLong() &&
-                verifyInstalledPackage(installed)
+            val manifestVerification = verifyInstalledPackage(installed)
+            val fileCountOk = report.filesVerified == 1
+            val byteCountOk = report.totalBytes == sample.size.toLong()
+            validInstall = fileCountOk && byteCountOk && manifestVerification
+            diagnostic = "archivos=${report.filesVerified}/1; bytes=${report.totalBytes}/${sample.size}; manifiesto=${if (manifestVerification) "válido" else "no válido"}"
 
             val installedProbe = File(installed, "probe.txt")
             installedProbe.appendText("_ALTERED", Charsets.UTF_8)
-            val tamperingDetected = !verifyInstalledPackage(installed)
-
-            return SelfTestReport(
-                installedAndVerified = validInstall,
-                tamperingDetected = tamperingDetected,
-                temporaryDataCleaned = true
-            )
+            tamperingDetected = !verifyInstalledPackage(installed)
+        } catch (error: Exception) {
+            diagnostic = "${error.javaClass.simpleName}: ${error.message ?: "sin detalle"}"
         } finally {
             staging?.let(::deleteRecursivelySafely)
             installed?.let { directory ->
@@ -217,9 +219,24 @@ internal object LocalEngineInstaller {
                     if (parent.exists() && parent.listFiles()?.isEmpty() == true) parent.delete()
                 }
             }
-            val stagingRoot = File(engineRoot(context), STAGING_DIRECTORY)
+            val root = engineRoot(context)
+            val stagingRoot = File(root, STAGING_DIRECTORY)
             if (stagingRoot.exists() && stagingRoot.listFiles()?.isEmpty() == true) stagingRoot.delete()
         }
+
+        val stagingClean = staging?.exists() != true
+        val installedClean = installed?.exists() != true
+        val engineParent = File(engineRoot(context), engineId)
+        val parentClean = !engineParent.exists() || engineParent.listFiles()?.isEmpty() == true
+        val stagingRootClean = !File(engineRoot(context), STAGING_DIRECTORY).exists()
+        val cleaned = stagingClean && installedClean && parentClean && stagingRootClean
+
+        return SelfTestReport(
+            installedAndVerified = validInstall,
+            tamperingDetected = tamperingDetected,
+            temporaryDataCleaned = cleaned,
+            diagnostic = diagnostic
+        )
     }
 
     fun verifyInstalledPackage(directory: File): Boolean {
