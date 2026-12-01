@@ -106,7 +106,7 @@ class MainActivity : Activity() {
             }
         }
         content.addView(nativeProbeButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
+        val linuxButton = Button(this).apply { text = "ENTORNO LINUX PRIVADO"; setOnClickListener { showLinuxEnvironmentStatus() } }\n        content.addView(linuxButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })\n        val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val localEnginesButton = Button(this).apply {
             text = "ADMINISTRADOR DE MOTORES LOCALES"
@@ -161,7 +161,7 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun selectArchive() {
+    private fun showLinuxEnvironmentStatus() {\n        val status = LinuxRootfsLayout.prepare(filesDir)\n        AlertDialog.Builder(this)\n            .setTitle("ENTORNO LINUX · PREPARACIÓN")\n            .setMessage(status.summary + "\\n\\nUbicación privada:\\n" + status.rootDirectory.absolutePath + "\\n\\nEstado: rootfs todavía no instalado. Esta etapa solamente prepara directorios seguros; no descarga ni afirma tener Debian instalado.")\n            .setPositiveButton("OK", null)\n            .show()\n    }\n\n    private fun selectArchive() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
