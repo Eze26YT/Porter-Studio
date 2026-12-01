@@ -21,6 +21,11 @@ struct pollfd {
     short revents;
 };
 
+struct timespec {
+    long tv_sec;
+    long tv_nsec;
+};
+
 static inline long sc1(long n, long a) {
     register long x0 __asm__("x0") = a;
     register long x8 __asm__("x8") = n;
@@ -75,7 +80,9 @@ __attribute__((noreturn)) void _start(void) {
     if (x0 < 0) { emit("PORTER_PROOT_POLL_FAIL\\npipe2\\n"); finish(1); }
 
     struct pollfd item = { fds[0], 1, 0 }; // POLLIN
-    long ready = sc3(73, (long)&item, 1, 0); // poll with zero timeout
+    struct timespec no_wait = {0, 0};
+    struct timespec wait_three_seconds = {3, 0};
+    long ready = sc5(73, (long)&item, 1, (long)&no_wait, 0, 0); // ppoll with zero timeout
     if (ready != 0 || item.revents != 0) {
         emit("PORTER_PROOT_POLL_FAIL\\ninitial timeout mismatch\\n");
         finish(2);
@@ -92,7 +99,7 @@ __attribute__((noreturn)) void _start(void) {
 
     (void)sc1(57, fds[1]);
     item.revents = 0;
-    ready = sc3(73, (long)&item, 1, 3000);
+    ready = sc5(73, (long)&item, 1, (long)&wait_three_seconds, 0, 0); // ppoll timeout: 3 seconds
     if (ready != 1) {
         (void)sc1(57, fds[0]);
         emit("PORTER_PROOT_POLL_FAIL\\npoll did not report readiness\\n");
