@@ -12,13 +12,15 @@ static const char success[] =
     "epoll_ctl_add=ok\n"
     "epoll_timeout=ok\n"
     "epoll_readiness=ok\n"
-    "epoll_event_data=unverified\n"
     "pipe_read=ok\n"
     "wait4=ok\n";
 struct epoll_event {
     unsigned int events;
     unsigned long long data;
-} __attribute__((packed));
+};
+// AArch64 PRoot may marshal epoll_event.data at its naturally aligned offset.
+typedef char epoll_event_size_check[(sizeof(struct epoll_event) == 16) ? 1 : -1];
+typedef char epoll_event_data_offset_check[(__builtin_offsetof(struct epoll_event, data) == 8) ? 1 : -1];
 static inline long sc1(long n, long a) {
     register long x0 __asm__("x0") = a;
     register long x8 __asm__("x8") = n;
@@ -124,9 +126,9 @@ __attribute__((noreturn)) void _start(void) {
         (void)sc1(57, epfd);
         fail("EPOLLIN missing", 7);
     }
-    // PRoot on this Android device reports a transformed epoll_event.data
-    // payload. Keep this field diagnostic-only; readiness and pipe I/O are
-    // independently verified below.
+    // Use the naturally aligned AArch64 event layout (data at byte offset 8).
+    // The previous packed layout placed data at offset 4 and produced a
+    // shifted/truncated value under PRoot on the test device.
     if (events[0].data != 0x504F52544552ULL) {
         emit("EPOLL_DATA_FIELD_UNVERIFIED\n");
         emit("expected epoll data="); emit_hex(0x504F52544552ULL);
@@ -146,6 +148,21 @@ __attribute__((noreturn)) void _start(void) {
     const long waited = sc4(260, child, (long)&status, 0, 0);
     if (waited != child || (status & 0x7f) != 0 || ((status >> 8) & 0xff) != 0)
         fail("wait4 status invalid", 11);
-    emit(success);
+    if (events[0].data == 0x504F52544552ULL) {
+        emit("EPOLL_DATA_FIELD_MATCH\\n");
+        emit("PORTER_PROOT_EPOLL_OK\\n");
+        emit("epoll_create1=ok\\n");
+        emit("epoll_ctl_add=ok\\n");
+        emit("epoll_timeout=ok\\n");
+        emit("epoll_readiness=ok\\n");
+        emit("epoll_event_data=ok\\n");
+        emit("pipe_read=ok\\n");
+        emit("wait4=ok\\n");
+    } else {
+        emit("EPOLL_DATA_FIELD_UNVERIFIED\\n");
+        emit("expected epoll data="); emit_hex(0x504F52544552ULL);
+        emit("actual epoll data="); emit_hex(events[0].data);
+        emit(success);
+    }
     finish(0);
 }
