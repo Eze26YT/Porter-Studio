@@ -390,25 +390,10 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProot(
 
     close(stdout_pipe[1]);
     close(error_pipe[1]);
-    char read_buffer[2048];
     ssize_t count;
-    while ((count = read(stdout_pipe[0], read_buffer, sizeof(read_buffer))) > 0) {
-        size_t incoming = (size_t) count;
-        size_t capacity = sizeof(captured) - 1;
-        if (incoming >= capacity) {
-            dropped += used + incoming - capacity;
-            memcpy(captured, read_buffer + incoming - capacity, capacity);
-            used = capacity;
-        } else {
-            if (used + incoming > capacity) {
-                size_t remove = used + incoming - capacity;
-                memmove(captured, captured + remove, used - remove);
-                used -= remove;
-                dropped += remove;
-            }
-            memcpy(captured + used, read_buffer, incoming);
-            used += incoming;
-        }
+    while ((count = read(stdout_pipe[0], captured + used, sizeof(captured) - used - 1)) > 0) {
+        used += (size_t) count;
+        if (used >= sizeof(captured) - 1) break;
     }
     captured[used] = '\0';
     close(stdout_pipe[0]);
@@ -587,10 +572,25 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
 
     close(stdout_pipe[1]);
     close(error_pipe[1]);
+    char read_buffer[2048];
     ssize_t count;
-    while ((count = read(stdout_pipe[0], captured + used, sizeof(captured) - used - 1)) > 0) {
-        used += (size_t) count;
-        if (used >= sizeof(captured) - 1) break;
+    while ((count = read(stdout_pipe[0], read_buffer, sizeof(read_buffer))) > 0) {
+        size_t incoming = (size_t) count;
+        size_t capacity = sizeof(captured) - 1;
+        if (incoming >= capacity) {
+            dropped += used + incoming - capacity;
+            memcpy(captured, read_buffer + incoming - capacity, capacity);
+            used = capacity;
+        } else {
+            if (used + incoming > capacity) {
+                size_t remove = used + incoming - capacity;
+                memmove(captured, captured + remove, used - remove);
+                used -= remove;
+                dropped += remove;
+            }
+            memcpy(captured + used, read_buffer, incoming);
+            used += incoming;
+        }
     }
     captured[used] = '\0';
     close(stdout_pipe[0]);
