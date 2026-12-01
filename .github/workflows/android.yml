@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          ANDROID_NDK_HOME="$SDK_ROOT/ndk/27.2.12479018" bash scripts/build-proot-android.sh
+          ANDROID_NDK_HOME="$SDK_ROOT/ndk/27.2.12479018" ANDROID_API_LEVEL=29 bash scripts/build-proot-android.sh
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
