@@ -248,6 +248,8 @@ internal object LocalEngineManagerDialog {
                             append(if (test.tamperingDetected) "CORRECTA" else "FALLÓ")
                             append("\\nLimpieza de archivos de prueba: ")
                             append(if (test.temporaryDataCleaned) "CORRECTA" else "REVISAR")
+                            append("\\n\\nDiagnóstico: ")
+                            append(test.diagnostic)
                             append("\\n\\nSe utilizó un archivo de texto de prueba; no se descargó ni instaló ningún motor real.")
                         }
                     } catch (error: Exception) {
