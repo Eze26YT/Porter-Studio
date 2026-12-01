@@ -1,5 +1,5 @@
 // Freestanding AArch64 Linux ELF: no libc, dynamic linker, or PT_INTERP.
-static const char message[] = "PORTER_PROOT_GUEST_ELF_OK\\n";
+static const char message[] = "PORTER_PROOT_GUEST_ELF_OK\n";
 
 __attribute__((noreturn)) void _start(void) {
     register long x0 __asm__("x0") = 1;
