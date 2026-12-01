@@ -232,6 +232,40 @@ internal object LocalEngineManagerDialog {
         }
         column.addView(catalogButton, LinearLayout.LayoutParams(-1, dp(context, 52)))
 
+        val installerTestButton = Button(context).apply {
+            text = "PROBAR INSTALADOR LOCAL"
+            setOnClickListener {
+                isEnabled = false
+                text = "PROBANDO INSTALADOR…"
+                thread(name = "porter-installer-self-test") {
+                    val message = try {
+                        val test = LocalEngineInstaller.runSelfTest(context)
+                        buildString {
+                            append("PRUEBA DEL INSTALADOR LOCAL\\n\\n")
+                            append("Instalación y SHA-256: ")
+                            append(if (test.installedAndVerified) "CORRECTOS" else "FALLÓ")
+                            append("\\nDetección de alteraciones: ")
+                            append(if (test.tamperingDetected) "CORRECTA" else "FALLÓ")
+                            append("\\nLimpieza de archivos de prueba: ")
+                            append(if (test.temporaryDataCleaned) "CORRECTA" else "REVISAR")
+                            append("\\n\\nSe utilizó un archivo de texto de prueba; no se descargó ni instaló ningún motor real.")
+                        }
+                    } catch (error: Exception) {
+                        "PRUEBA DEL INSTALADOR FALLIDA\\n\\n" +
+                            "${error.javaClass.simpleName}: ${error.message ?: "Sin detalle"}"
+                    }
+                    (context as? android.app.Activity)?.runOnUiThread {
+                        result.text = message
+                        isEnabled = true
+                        text = "VOLVER A PROBAR INSTALADOR"
+                    }
+                }
+            }
+        }
+        column.addView(installerTestButton, LinearLayout.LayoutParams(-1, dp(context, 52)).apply {
+            topMargin = dp(context, 8)
+        })
+
         val testButton = Button(context).apply {
             text = "VOLVER A PROBAR ALMACENAMIENTO"
             setOnClickListener {
