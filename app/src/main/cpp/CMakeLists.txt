@@ -54,3 +54,16 @@ add_custom_command(TARGET porter_proot_dynamic_guest_probe POST_BUILD
     COMMENT "Packaging dynamically linked ARM64 PRoot guest probe"
     VERBATIM
 )
+
+# Freestanding ARM64 guest to validate PRoot filesystem syscall translation.
+add_executable(porter_proot_filesystem_probe proot_filesystem_probe.c)
+set_target_properties(porter_proot_filesystem_probe PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+target_compile_options(porter_proot_filesystem_probe PRIVATE -Wall -Wextra -Werror -fno-stack-protector)
+target_link_options(porter_proot_filesystem_probe PRIVATE -nostdlib -static -Wl,-e,_start -Wl,--build-id=none)
+add_custom_command(TARGET porter_proot_filesystem_probe POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:porter_proot_filesystem_probe>" "${PORTER_PROBE_ABI_DIR}/libporter_proot_filesystem_probe.so"
+    COMMENT "Packaging freestanding ARM64 PRoot filesystem probe"
+    VERBATIM
+)
