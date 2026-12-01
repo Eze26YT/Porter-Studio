@@ -40,7 +40,7 @@ android.sourceSets.getByName("main").assets.srcDir(porterProbeAssets)
 val copyPorterExecProbe = tasks.register<Copy>("copyPorterExecProbe") {
     dependsOn("externalNativeBuildDebug")
     from(fileTree(layout.buildDirectory.dir("intermediates/cxx/Debug")) {
-        include("**/arm64-v8a/porter_exec_probe")
+        include("**/bin/porter_exec_probe")
     })
     into(porterProbeAssets.map { it.dir("bin") })
     rename { "porter_exec_probe" }
