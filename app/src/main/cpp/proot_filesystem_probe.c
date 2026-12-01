@@ -18,6 +18,12 @@ static const char fail_rename[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrenameat fa
 static const char fail_unlink[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nunlinkat failed\n";
 static const char fail_rmdir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrmdir failed\n";
 static inline void emit(const char *s, unsigned long n);
+void *memcpy(void *destination, const void *source, unsigned long count) {
+    volatile unsigned char *out = (volatile unsigned char *)destination;
+    const volatile unsigned char *in = (const volatile unsigned char *)source;
+    while (count-- > 0) *out++ = *in++;
+    return destination;
+}
 static void emit_getdents_result(long value) {
     char out[112];
     const char prefix[] = "PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\ngetdents64 raw return=";
