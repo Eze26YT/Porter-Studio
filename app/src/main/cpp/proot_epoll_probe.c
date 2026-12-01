@@ -81,6 +81,15 @@ __attribute__((noreturn)) static void fail(const char *reason, long code) {
     emit("\n");
     finish(code);
 }
+static void emit_hex(unsigned long long value) {
+    static const char digits[] = "0123456789abcdef";
+    char buffer[17];
+    buffer[0] = '0'; buffer[1] = 'x';
+    for (int i = 0; i < 16; ++i)
+        buffer[2 + i] = digits[(value >> ((15 - i) * 4)) & 15];
+    (void)sc3(64, 1, (long)buffer, 18);
+    emit("\\n");
+}
 __attribute__((noreturn)) void _start(void) {
     int fds[2] = {-1, -1};
     long result = sc3(59, (long)fds, 0, 0); // pipe2
@@ -118,7 +127,7 @@ __attribute__((noreturn)) void _start(void) {
     if (events[0].data != 0x504F52544552ULL) {
         (void)sc1(57, fds[0]);
         (void)sc1(57, epfd);
-        fail("epoll event data mismatch", 8);
+        emit("expected epoll data="); emit_hex(0x504F52544552ULL); emit("actual epoll data="); emit_hex(events[0].data); fail("epoll event data mismatch", 8);
     }
     char received[64];
     const long count = sc3(63, fds[0], (long)received, sizeof(received));
