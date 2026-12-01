@@ -108,6 +108,11 @@ class MainActivity : Activity() {
         content.addView(nativeProbeButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val localEnginesButton = Button(this).apply {
+            text = "ADMINISTRADOR DE MOTORES LOCALES"
+            setOnClickListener { LocalEngineManagerDialog.show(this@MainActivity) }
+        }
+        content.addView(localEnginesButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         elfButton = Button(this).apply { text = "INSPECTOR ELF / LINUX"; setOnClickListener { openElfPicker() } }
         content.addView(elfButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         qemuButton = Button(this).apply { text = "QEMU · PERFIL DE EMULACIÓN"; setOnClickListener { openQemuPicker() } }
