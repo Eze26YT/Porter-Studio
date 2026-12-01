@@ -1,4 +1,12 @@
 // Freestanding AArch64 ELF: bidirectional AF_UNIX socketpair IPC under PRoot.
+// Freestanding replacement required because this guest is linked with -nostdlib.
+void *memcpy(void *destination, const void *source, unsigned long count) {
+    volatile unsigned char *out = (volatile unsigned char *)destination;
+    const volatile unsigned char *in = (const volatile unsigned char *)source;
+    for (unsigned long i = 0; i < count; ++i) out[i] = in[i];
+    return destination;
+}
+
 static const char childMessage[] = "PORTER_SOCKETPAIR_CHILD_HELLO";
 static const char parentMessage[] = "PORTER_SOCKETPAIR_PARENT_ACK";
 static const char success[] =
