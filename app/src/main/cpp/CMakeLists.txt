@@ -10,6 +10,6 @@ target_compile_options(porter_native_probe PRIVATE -Wall -Wextra -Werror)
 # A tiny standalone Android/ARM64 ELF used only to test execve from app-private storage.
 add_executable(porter_exec_probe exec_probe.c)
 set_target_properties(porter_exec_probe PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
 )
 target_compile_options(porter_exec_probe PRIVATE -Wall -Wextra -Werror)
