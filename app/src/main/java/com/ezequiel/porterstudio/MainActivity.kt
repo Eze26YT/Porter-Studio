@@ -169,14 +169,12 @@ Todavía no convierte automáticamente programas: primero identifica qué necesi
 
     private fun showLinuxEnvironmentStatus() {
         val status = LinuxRootfsLayout.prepare(filesDir)
+        val line = System.lineSeparator()
         AlertDialog.Builder(this)
             .setTitle("ENTORNO LINUX · PREPARACIÓN")
-            .setMessage(status.summary + "\
-\
-Ubicación privada:\
-" + status.rootDirectory.absolutePath + "\
-\
-Estado: rootfs todavía no instalado. Esta etapa solamente prepara directorios seguros; no descarga ni afirma tener Debian instalado.")
+            .setMessage(status.summary + line + line + "Ubicación privada:" + line +
+                status.rootDirectory.absolutePath + line + line +
+                "Estado: rootfs todavía no instalado. Esta etapa solamente prepara directorios seguros; no descarga ni afirma tener Debian instalado.")
             .setPositiveButton("OK", null)
             .show()
     }
