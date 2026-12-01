@@ -455,7 +455,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         if (executable != NULL) (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         if (loader != NULL) (*env)->ReleaseStringUTFChars(env, loader_path, loader);
         if (rootfs != NULL) (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
-        return (*env)->NewStringUTF(env, "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nCould not read PRoot arguments.");
+        return (*env)->NewStringUTF(env, "PORTER_PROOT_COMMAND_INCONCLUSIVE\nCould not read PRoot arguments.");
     }
 
     size_t env_size = strlen(loader) + sizeof("PROOT_LOADER=");
@@ -464,7 +464,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         (*env)->ReleaseStringUTFChars(env, loader_path, loader);
         (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
-        return (*env)->NewStringUTF(env, "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nCould not allocate environment.");
+        return (*env)->NewStringUTF(env, "PORTER_PROOT_COMMAND_INCONCLUSIVE\nCould not allocate environment.");
     }
     snprintf(loader_env, env_size, "PROOT_LOADER=%s", loader);
 
@@ -474,7 +474,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         (*env)->ReleaseStringUTFChars(env, loader_path, loader);
         (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
-        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nstdout pipe failed: %s", strerror(saved));
+        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_INCONCLUSIVE\nstdout pipe failed: %s", strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
     if (pipe(error_pipe) != 0) {
@@ -484,7 +484,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         (*env)->ReleaseStringUTFChars(env, loader_path, loader);
         (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
-        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nerror pipe failed: %s", strerror(saved));
+        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_INCONCLUSIVE\nerror pipe failed: %s", strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
     if (fcntl(error_pipe[1], F_SETFD, FD_CLOEXEC) == -1) {
@@ -495,7 +495,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         (*env)->ReleaseStringUTFChars(env, loader_path, loader);
         (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
-        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nfcntl failed: %s", strerror(saved));
+        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_INCONCLUSIVE\nfcntl failed: %s", strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
 
@@ -508,7 +508,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         (*env)->ReleaseStringUTFChars(env, loader_path, loader);
         (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
-        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_UNAVAILABLE\\nfork failed: %s", strerror(saved));
+        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_UNAVAILABLE\nfork failed: %s", strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
 
@@ -544,7 +544,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         used += (size_t) count;
         if (used >= sizeof(captured) - 1) break;
     }
-    captured[used] = '\\0';
+    captured[used] = '\0';
     close(stdout_pipe[0]);
 
     ssize_t error_bytes;
@@ -564,27 +564,27 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
     if (waited != child || error_bytes < 0) {
         int saved = errno;
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nCould not collect process result: %s\\n%s",
+                 "PORTER_PROOT_COMMAND_INCONCLUSIVE\nCould not collect process result: %s\n%s",
                  strerror(saved), captured);
     } else if (error_bytes > 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_EXEC_BLOCKED\\nexecve failed: %s (errno=%d)\\n%s",
+                 "PORTER_PROOT_COMMAND_EXEC_BLOCKED\nexecve failed: %s (errno=%d)\n%s",
                  strerror(exec_error), exec_error, captured);
     } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_OK\\ncommand=/system/bin/toybox true\\nexit_code=0\\nrootfs=app-private empty rootfs\\n%s",
+                 "PORTER_PROOT_COMMAND_OK\ncommand=/system/bin/toybox true\nexit_code=0\nrootfs=app-private empty rootfs\n%s",
                  captured);
     } else if (WIFEXITED(status)) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_FAILED\\nexit_code=%d\\n%s",
+                 "PORTER_PROOT_COMMAND_FAILED\nexit_code=%d\n%s",
                  WEXITSTATUS(status), captured);
     } else if (WIFSIGNALED(status)) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_FAILED\\nsignal=%d\\n%s",
+                 "PORTER_PROOT_COMMAND_FAILED\nsignal=%d\n%s",
                  WTERMSIG(status), captured);
     } else {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nunknown child status\\n%s", captured);
+                 "PORTER_PROOT_COMMAND_INCONCLUSIVE\nunknown child status\n%s", captured);
     }
     return (*env)->NewStringUTF(env, output);
 }
