@@ -99,13 +99,13 @@ class MainActivity : Activity() {
         content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val backendButton = Button(this).apply { text = "MOTORES Y CAPACIDADES"; setOnClickListener { showEngineStatus() } }
         content.addView(backendButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val termuxButton = Button(this).apply {
-            text = "PROBAR CONEXIÓN CON TERMUX"
+        val nativeProbeButton = Button(this).apply {
+            text = "PROBAR MOTOR NATIVO ARM64"
             setOnClickListener {
-                startActivity(Intent(this@MainActivity, TermuxBridgeTestActivity::class.java))
+                startActivity(Intent(this@MainActivity, NativeRuntimeProbeActivity::class.java))
             }
         }
-        content.addView(termuxButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        content.addView(nativeProbeButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         elfButton = Button(this).apply { text = "INSPECTOR ELF / LINUX"; setOnClickListener { openElfPicker() } }
