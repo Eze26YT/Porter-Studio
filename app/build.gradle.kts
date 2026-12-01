@@ -13,6 +13,11 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         ndk { abiFilters += listOf("arm64-v8a") }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DPORTER_PROBE_ASSET_DIR=" + layout.buildDirectory.dir("generated/porterProbeAssets/bin").get().asFile.absolutePath)
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -31,29 +36,13 @@ dependencies {
 }
 
 
-// Package the standalone probe as an app asset after the NDK has built it.
-// It is copied into filesDir at runtime; the test reports whether Android
-// permits execve from that private writable location.
+// CMake copies the standalone probe directly into this generated asset directory.
+// This avoids guessing AGP internal CMake output paths.
 val porterProbeAssets = layout.buildDirectory.dir("generated/porterProbeAssets")
 android.sourceSets.getByName("main").assets.srcDir(porterProbeAssets)
 
-val copyPorterExecProbe = tasks.register<Copy>("copyPorterExecProbe") {
-    dependsOn("externalNativeBuildDebug")
-    from(fileTree(layout.buildDirectory.dir("intermediates/cxx/Debug")) {
-        include("**/bin/porter_exec_probe")
-    })
-    into(porterProbeAssets.map { it.dir("bin") })
-    rename { "porter_exec_probe" }
-    doLast {
-        val packagedProbe = porterProbeAssets.get().file("bin/porter_exec_probe").asFile
-        check(packagedProbe.isFile && packagedProbe.length() > 0L) {
-            "Standalone ARM64 probe was not found in the NDK build output."
-        }
-    }
-}
-
 tasks.configureEach {
     if (name == "mergeDebugAssets") {
-        dependsOn(copyPorterExecProbe)
+        dependsOn("externalNativeBuildDebug")
     }
 }
