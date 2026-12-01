@@ -52,6 +52,7 @@ class NativeRuntimeProbeActivity : Activity() {
             val prootGuestOutput = runProotGuestProbe()
             val prootDynamicGuestOutput = runProotDynamicGuestProbe()
             val prootDirectLinkerOutput = runProotDirectLinkerProbe()
+            val prootFilesystemOutput = runProotFilesystemProbe()
             val nativeSection = if (nativeOutput.contains("PORTER_NATIVE_PROBE_OK")) {
                 "BIBLIOTECA NATIVA JNI CONFIRMADA\n\n$nativeOutput"
             } else {
@@ -117,6 +118,7 @@ class NativeRuntimeProbeActivity : Activity() {
                 "\n\n" + prootGuestOutput +
                 "\n\n" + prootDynamicGuestOutput +
                 "\n\n" + prootDirectLinkerOutput +
+                "\n\n" + prootFilesystemOutput +
                 "\n\nLas pruebas usan un rootfs de laboratorio. Todavía no validan una distribución Linux/glibc ni Ghidra."
         } catch (e: UnsatisfiedLinkError) {
             "NO SE PUDO CARGAR LA BIBLIOTECA NATIVA\n\n" +
@@ -329,6 +331,49 @@ class NativeRuntimeProbeActivity : Activity() {
             }
         } catch (e: Exception) {
             "PORTER_PROOT_GUEST_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+        }
+    }
+
+    private fun runProotFilesystemProbe(): String {
+        return try {
+            val nativeDir = File(applicationInfo.nativeLibraryDir)
+            val proot = File(nativeDir, "libporter_proot.so")
+            val loader = File(nativeDir, "libporter_proot_loader.so")
+            val payload = File(nativeDir, "libporter_proot_filesystem_probe.so")
+            if (!proot.isFile || !loader.isFile || !payload.isFile) {
+                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\nNo se encontró PRoot o el ELF de prueba de filesystem."
+            }
+            val rootfs = File(filesDir, "proot-lab-rootfs")
+            val binDir = File(rootfs, "bin")
+            val tempDir = File(filesDir, "proot-tmp")
+            if (!binDir.mkdirs() && !binDir.isDirectory) {
+                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\nNo se pudo preparar /bin del rootfs."
+            }
+            if (!tempDir.mkdirs() && !tempDir.isDirectory) {
+                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\nNo se pudo preparar el directorio temporal."
+            }
+            val guest = File(binDir, "porter-filesystem-probe")
+            payload.copyTo(guest, overwrite = true)
+            if (!guest.setExecutable(true, true)) {
+                return "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\nNo se pudo marcar el ELF como ejecutable."
+            }
+            val result = nativeProbeProotCommand(
+                proot.absolutePath,
+                loader.absolutePath,
+                rootfs.absolutePath,
+                tempDir.absolutePath,
+                "/bin/porter-filesystem-probe",
+                null,
+                false
+            )
+            if (result.contains("PORTER_PROOT_COMMAND_OK") &&
+                result.contains("PORTER_PROOT_FILESYSTEM_IO_OK")) {
+                "PRUEBA FILESYSTEM ELF DENTRO DE PROOT: CORRECTA\\n$result"
+            } else {
+                "PRUEBA FILESYSTEM ELF DENTRO DE PROOT: FALLÓ O NO CONCLUYENTE\\n$result"
+            }
+        } catch (e: Exception) {
+            "PORTER_PROOT_FILESYSTEM_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
 
