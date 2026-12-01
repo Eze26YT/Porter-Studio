@@ -24,13 +24,12 @@ void *memcpy(void *destination, const void *source, unsigned long count) {
     while (count-- > 0) *out++ = *in++;
     return destination;
 }
-static void emit_getdents_result(long value) {
-    char out[112];
-    const char prefix[] = "PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\ngetdents64 raw return=";
-    const char zero[] = " (zero bytes)\n";
-    const char end[] = "\n";
+static void emit_raw_result(const char *prefix, long value) {
+    char out[160];
+    const char zero[] = " (zero bytes)\\n";
+    const char end[] = "\\n";
     unsigned long n = 0, start, digits = 0, v;
-    while (prefix[n]) { out[n] = prefix[n]; ++n; }
+    while (prefix[n] && n < sizeof(out) - 32) { out[n] = prefix[n]; ++n; }
     if (value < 0) { out[n++] = '-'; v = (unsigned long)(-value); }
     else v = (unsigned long)value;
     start = n;
@@ -125,7 +124,7 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall1(57, fd);
         (void)syscall3(35, -100, (long)old_path, 0);
         (void)syscall3(35, -100, (long)dir, 0x200);
-        emit(fail_open, length(fail_open)); finish(8);
+        emit_raw_result("PORTER_PROOT_FILESYSTEM_OPENAT_FAIL\\nopenat raw return=", dirfd); finish(8);
     }
     char entries[512];
     int found = 0;
@@ -134,7 +133,7 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall1(57, dirfd);
         (void)syscall3(35, -100, (long)old_path, 0);
         (void)syscall3(35, -100, (long)dir, 0x200);
-        emit_getdents_result(bytes);
+        emit_raw_result("PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\\ngetdents64 raw return=", bytes);
         finish(8);
     }
     long pos = 0;
