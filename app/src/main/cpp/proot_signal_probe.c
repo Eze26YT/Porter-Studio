@@ -1,3 +1,11 @@
+// Freestanding implementation required by compiler-generated aggregate copies.
+void *memcpy(void *destination, const void *source, unsigned long count) {
+    volatile unsigned char *out = (volatile unsigned char *)destination;
+    const volatile unsigned char *in = (const volatile unsigned char *)source;
+    for (unsigned long i = 0; i < count; ++i) out[i] = in[i];
+    return destination;
+}
+
 // Freestanding AArch64 Linux ELF: validates kill(SIGTERM) delivery to a child under PRoot.
 static const char child_ready[] = "PORTER_PROOT_SIGNAL_CHILD_READY\n";
 static const char success[] =
