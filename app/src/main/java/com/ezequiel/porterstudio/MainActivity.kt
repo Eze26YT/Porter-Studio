@@ -125,6 +125,13 @@ class MainActivity : Activity() {
             }
         }
         content.addView(debianButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val debianTerminalButton = Button(this).apply {
+            text = "TERMINAL DEBIAN · PROOT"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, DebianTerminalActivity::class.java))
+            }
+        }
+        content.addView(debianTerminalButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val localEnginesButton = Button(this).apply {
