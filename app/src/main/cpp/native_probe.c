@@ -390,10 +390,25 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProot(
 
     close(stdout_pipe[1]);
     close(error_pipe[1]);
+    char read_buffer[2048];
     ssize_t count;
-    while ((count = read(stdout_pipe[0], captured + used, sizeof(captured) - used - 1)) > 0) {
-        used += (size_t) count;
-        if (used >= sizeof(captured) - 1) break;
+    while ((count = read(stdout_pipe[0], read_buffer, sizeof(read_buffer))) > 0) {
+        size_t incoming = (size_t) count;
+        size_t capacity = sizeof(captured) - 1;
+        if (incoming >= capacity) {
+            dropped += used + incoming - capacity;
+            memcpy(captured, read_buffer + incoming - capacity, capacity);
+            used = capacity;
+        } else {
+            if (used + incoming > capacity) {
+                size_t remove = used + incoming - capacity;
+                memmove(captured, captured + remove, used - remove);
+                used -= remove;
+                dropped += remove;
+            }
+            memcpy(captured + used, read_buffer, incoming);
+            used += incoming;
+        }
     }
     captured[used] = '\0';
     close(stdout_pipe[0]);
@@ -447,9 +462,12 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         jstring rootfs_path, jstring temp_path, jstring command_path,
         jstring command_arg, jboolean bind_system) {
     (void) thiz;
-    char output[6144];
-    char captured[4096];
+    /* Keep the end of verbose PRoot diagnostics: the decisive linker error
+       is emitted after many path-translation lines. Always drain the pipe. */
+    char output[18432];
+    char captured[16384];
     size_t used = 0;
+    size_t dropped = 0;
     int stdout_pipe[2], error_pipe[2];
     int exec_error = 0, status = 0;
 
@@ -597,27 +615,27 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
     if (waited != child || error_bytes < 0) {
         int saved = errno;
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_INCONCLUSIVE\nCould not collect process result: %s\n%s",
-                 strerror(saved), captured);
+                 "PORTER_PROOT_COMMAND_INCONCLUSIVE\nCould not collect process result: %s\ndiagnostic_bytes_omitted=%zu\n%s",
+                 strerror(saved), dropped, captured);
     } else if (error_bytes > 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_EXEC_BLOCKED\nexecve failed: %s (errno=%d)\n%s",
-                 strerror(exec_error), exec_error, captured);
+                 "PORTER_PROOT_COMMAND_EXEC_BLOCKED\nexecve failed: %s (errno=%d)\ndiagnostic_bytes_omitted=%zu\n%s",
+                 strerror(exec_error), exec_error, dropped, captured);
     } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_OK\ncommand=%s\nexit_code=0\nrootfs=app-private laboratory rootfs\n%s",
-                 command, captured);
+                 "PORTER_PROOT_COMMAND_OK\ncommand=%s\nexit_code=0\nrootfs=app-private laboratory rootfs\ndiagnostic_bytes_omitted=%zu\n%s",
+                 command, dropped, captured);
     } else if (WIFEXITED(status)) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_FAILED\nexit_code=%d\n%s",
-                 WEXITSTATUS(status), captured);
+                 "PORTER_PROOT_COMMAND_FAILED\nexit_code=%d\ndiagnostic_bytes_omitted=%zu\n%s",
+                 WEXITSTATUS(status), dropped, captured);
     } else if (WIFSIGNALED(status)) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_FAILED\nsignal=%d\n%s",
-                 WTERMSIG(status), captured);
+                 "PORTER_PROOT_COMMAND_FAILED\nsignal=%d\ndiagnostic_bytes_omitted=%zu\n%s",
+                 WTERMSIG(status), dropped, captured);
     } else {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_INCONCLUSIVE\nunknown child status\n%s", captured);
+                 "PORTER_PROOT_COMMAND_INCONCLUSIVE\nunknown child status\ndiagnostic_bytes_omitted=%zu\n%s", dropped, captured);
     }
     return (*env)->NewStringUTF(env, output);
 }
