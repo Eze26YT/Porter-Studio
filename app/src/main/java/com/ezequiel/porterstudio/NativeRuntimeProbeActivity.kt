@@ -90,9 +90,20 @@ class NativeRuntimeProbeActivity : Activity() {
                 else ->
                     "PRUEBA PROOT ANDROID/ARM64: INCONCLUSA\n$prootOutput"
             }
-            nativeSection + "\n\n" + ptraceSection + "\n\n" + execSection +
-                "\n\n" + packagedExecSection + "\n\n" + prootSection +
-                "\n\nLa prueba de PRoot solo consulta su versión. Todavía no valida interceptores, rootfs Linux/glibc ni Ghidra."
+            val prootCommandSection = when {
+                prootCommandOutput.contains("PORTER_PROOT_COMMAND_OK") ->
+                    "PRUEBA DE COMANDO DENTRO DE PROOT: CORRECTA\\n$prootCommandOutput"
+                prootCommandOutput.contains("PORTER_PROOT_COMMAND_FAILED") ||
+                    prootCommandOutput.contains("PORTER_PROOT_COMMAND_EXEC_BLOCKED") ||
+                    prootCommandOutput.contains("PORTER_PROOT_COMMAND_UNAVAILABLE") ->
+                    "PRUEBA DE COMANDO DENTRO DE PROOT: FALLÓ\\n$prootCommandOutput"
+                else ->
+                    "PRUEBA DE COMANDO DENTRO DE PROOT: INCONCLUSA\\n$prootCommandOutput"
+            }
+            nativeSection + "\\n\\n" + ptraceSection + "\\n\\n" + execSection +
+                "\\n\\n" + packagedExecSection + "\\n\\n" + prootSection +
+                "\\n\\n" + prootCommandSection +
+                "\\n\\nLa prueba usa un rootfs de laboratorio vacío y enlaza /system para ejecutar toybox. Todavía no valida una distribución Linux/glibc ni Ghidra."
         } catch (e: UnsatisfiedLinkError) {
             "NO SE PUDO CARGAR LA BIBLIOTECA NATIVA\n\n" +
                 "Tipo: " + e.javaClass.simpleName +
