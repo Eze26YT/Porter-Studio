@@ -68,13 +68,13 @@ class NativeRuntimeProbeActivity : Activity() {
             }
             val privateExecSection = when {
                 privateExecOutput.contains("PORTER_PRIVATE_EXEC_OK") ->
-                    "PRUEBA ELF EN ALMACENAMIENTO PRIVADO: CORRECTA\\n$privateExecOutput"
+                    "PRUEBA ELF EN ALMACENAMIENTO PRIVADO: CORRECTA\n$privateExecOutput"
                 privateExecOutput.contains("PORTER_PRIVATE_EXEC_BLOCKED") ||
                     privateExecOutput.contains("PORTER_PRIVATE_EXEC_FAILED") ||
                     privateExecOutput.contains("PORTER_PRIVATE_EXEC_UNAVAILABLE") ->
-                    "PRUEBA ELF EN ALMACENAMIENTO PRIVADO: FALLÓ\\n$privateExecOutput"
+                    "PRUEBA ELF EN ALMACENAMIENTO PRIVADO: FALLÓ\n$privateExecOutput"
                 else ->
-                    "PRUEBA ELF EN ALMACENAMIENTO PRIVADO: INCONCLUSA\\n$privateExecOutput"
+                    "PRUEBA ELF EN ALMACENAMIENTO PRIVADO: INCONCLUSA\n$privateExecOutput"
             }
             nativeSection + "\n\n" + ptraceSection + "\n\n" + execSection +
                 "\n\n" + privateExecSection +
