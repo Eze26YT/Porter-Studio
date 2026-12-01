@@ -96,14 +96,14 @@ class NativeRuntimeProbeActivity : Activity() {
         return try {
             val executable = File(applicationInfo.nativeLibraryDir, "libporter_exec_probe.so")
             if (!executable.isFile) {
-                return "PORTER_PRIVATE_EXEC_INCONCLUSIVE\\nNo se encontró el ELF empaquetado en nativeLibraryDir: ${executable.absolutePath}"
+                return "PORTER_PRIVATE_EXEC_INCONCLUSIVE\nNo se encontró el ELF empaquetado en nativeLibraryDir: ${executable.absolutePath}"
             }
             if (!executable.canExecute()) {
-                return "PORTER_PRIVATE_EXEC_BLOCKED\\nEl archivo está instalado, pero Android no lo marca como ejecutable: ${executable.absolutePath}"
+                return "PORTER_PRIVATE_EXEC_BLOCKED\nEl archivo está instalado, pero Android no lo marca como ejecutable: ${executable.absolutePath}"
             }
             nativeProbePrivateExec(executable.absolutePath)
         } catch (e: Exception) {
-            "PORTER_PRIVATE_EXEC_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+            "PORTER_PRIVATE_EXEC_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
 }
