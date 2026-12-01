@@ -17,6 +17,10 @@
         android:supportsRtl="true">
 
         <activity
+            android:name=".TermuxBridgeTestActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+        <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
