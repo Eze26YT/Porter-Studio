@@ -88,7 +88,7 @@ static void emit_hex(unsigned long long value) {
     for (int i = 0; i < 16; ++i)
         buffer[2 + i] = digits[(value >> ((15 - i) * 4)) & 15];
     (void)sc3(64, 1, (long)buffer, 18);
-    emit("\\n");
+    emit("\n");
 }
 __attribute__((noreturn)) void _start(void) {
     int fds[2] = {-1, -1};
