@@ -9,6 +9,7 @@ import android.widget.TextView
 class NativeRuntimeProbeActivity : Activity() {
     private external fun nativeProbe(): String
     private external fun nativeProbePtrace(): String
+    private external fun nativeProbeExec(): String
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +39,7 @@ class NativeRuntimeProbeActivity : Activity() {
             System.loadLibrary("porter_native_probe")
             val nativeOutput = nativeProbe()
             val ptraceOutput = nativeProbePtrace()
+            val execOutput = nativeProbeExec()
             val nativeSection = if (nativeOutput.contains("PORTER_NATIVE_PROBE_OK")) {
                 "BIBLIOTECA NATIVA JNI CONFIRMADA\n\n$nativeOutput"
             } else {
@@ -51,9 +53,18 @@ class NativeRuntimeProbeActivity : Activity() {
                 else ->
                     "PRUEBA PTRACE: INCONCLUSA\n$ptraceOutput"
             }
-            nativeSection + "\n\n" + ptraceSection +
-                "\n\nPTRACE es un requisito importante para evaluar PRoot. Que esta prueba funcione " +
-                "no garantiza que PRoot, glibc ni Ghidra puedan ejecutarse dentro de Android."
+            val execSection = when {
+                execOutput.contains("PORTER_EXEC_OK") ->
+                    "PRUEBA FORK / EXEC: CORRECTA\n$execOutput"
+                execOutput.contains("PORTER_EXEC_BLOCKED") ||
+                    execOutput.contains("PORTER_EXEC_UNAVAILABLE") ||
+                    execOutput.contains("PORTER_EXEC_FAILED") ->
+                    "PRUEBA FORK / EXEC: FALLÓ\n$execOutput"
+                else ->
+                    "PRUEBA FORK / EXEC: INCONCLUSA\n$execOutput"
+            }
+            nativeSection + "\n\n" + ptraceSection + "\n\n" + execSection +
+                "\n\nLa prueba ejecuta un comando del sistema Android. No demuestra que se puedan ejecutar binarios desde el almacenamiento privado ni que PRoot, glibc o Ghidra sean compatibles."
         } catch (e: UnsatisfiedLinkError) {
             "NO SE PUDO CARGAR LA BIBLIOTECA NATIVA\n\n" +
                 "Tipo: " + e.javaClass.simpleName +
