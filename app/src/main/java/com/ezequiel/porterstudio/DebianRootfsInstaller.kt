@@ -36,6 +36,7 @@ internal object DebianRootfsInstaller {
         var extractedFiles = 0
         var totalBytes = 0L
         val deferredHardLinks = mutableListOf<Pair<File, String>>()
+        val deferredSymbolicLinks = mutableListOf<Pair<File, String>>()
         val directoryModes = mutableListOf<Pair<File, Int>>()
         try {
             progress("Extrayendo Debian ARM64…")
@@ -51,12 +52,7 @@ internal object DebianRootfsInstaller {
                                 directoryModes.add(target to (entry.mode and 0x1FF))
                             }
                             entry.isSymbolicLink -> {
-                                target.parentFile?.let { if (!it.exists()) require(it.mkdirs()) }
-                                require(!target.exists()) { "Destino duplicado: $relative" }
-                                val link = entry.linkName
-                                require(link.isNotBlank() && !link.contains('\u0000')) { "Enlace simbólico inválido: $relative" }
-                                Os.symlink(link, target.absolutePath)
-                                extractedFiles++
+                                deferredSymbolicLinks.add(target to entry.linkName)
                             }
                             entry.isLink -> deferredHardLinks.add(target to normalizeEntry(entry.linkName))
                             entry.isFile -> {
@@ -91,6 +87,17 @@ internal object DebianRootfsInstaller {
                 }
                 extractedFiles++
             }
+
+            // Create symlinks last: an archive symlink must never redirect extraction
+            // of later entries outside the private rootfs staging directory.
+            for ((destination, linkName) in deferredSymbolicLinks) {
+                destination.parentFile?.let { if (!it.exists()) require(it.mkdirs()) }
+                require(!destination.exists() && !destination.lexists()) { "Destino duplicado: $destination" }
+                require(linkName.isNotBlank() && !linkName.contains('\u0000')) { "Enlace simbólico inválido: $destination" }
+                Os.symlink(linkName, destination.absolutePath)
+                extractedFiles++
+            }
+
             directoryModes.sortedByDescending { it.first.absolutePath.length }.forEach { (dir, mode) ->
                 Os.chmod(dir.absolutePath, if (mode == 0) 0x1ED else mode)
             }
@@ -119,8 +126,8 @@ internal object DebianRootfsInstaller {
     }
 
     private fun normalizeEntry(raw: String): String {
-        val normalized = raw.replace('\\', '/').trim()
-        require(!normalized.startsWith("/") && !normalized.contains(':') && !normalized.contains('\u0000')) {
+        val normalized = raw.trim()
+        require(!normalized.startsWith("/") && !normalized.contains('\u0000')) {
             "Ruta absoluta o inválida: $raw"
         }
         val parts = normalized.split('/').filter { it.isNotBlank() && it != "." }
@@ -130,11 +137,33 @@ internal object DebianRootfsInstaller {
     }
 
     private fun safeTarget(root: File, relative: String): File {
-        val target = File(root, relative).canonicalFile
-        require(target.path.startsWith(root.canonicalPath + File.separator) || target == root.canonicalFile) {
+        val rootPath = root.absoluteFile.normalizePath()
+        val target = File(root, relative).absoluteFile
+        val targetPath = target.normalizePath()
+        require(targetPath == rootPath || targetPath.startsWith(rootPath + File.separator)) {
             "Ruta fuera del rootfs: $relative"
         }
         return target
+    }
+
+    private fun File.normalizePath(): String {
+        val parts = absolutePath.split(File.separatorChar)
+        val normalized = ArrayDeque<String>()
+        for (part in parts) {
+            when (part) {
+                "", "." -> Unit
+                ".." -> if (normalized.isNotEmpty()) normalized.removeLast()
+                else -> normalized.addLast(part)
+            }
+        }
+        return File.separator + normalized.joinToString(File.separator)
+    }
+
+    private fun File.lexists(): Boolean = try {
+        Os.lstat(absolutePath)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     private fun sha256(file: File): String {
