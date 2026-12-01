@@ -619,7 +619,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtraceAdvan
 
     if (child < 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_PTRACE_ADVANCED_UNAVAILABLE\\nfork failed: %s (errno=%d)",
+                 "PORTER_PTRACE_ADVANCED_UNAVAILABLE\nfork failed: %s (errno=%d)",
                  strerror(errno), errno);
         return (*env)->NewStringUTF(env, output);
     }
@@ -670,7 +670,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtraceAdvan
     kill(child, SIGKILL);
     while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
     snprintf(output, sizeof(output),
-             "PORTER_PTRACE_ADVANCED_OK\\nPTRACE_SYSCALL=OK\\nPTRACE_GETREGSET_NT_PRSTATUS=OK\\nPTRACE_GETREGSET_NT_ARM_SYSTEM_CALL=OK\\nPTRACE_SETREGSET_NT_ARM_SYSTEM_CALL=OK");
+             "PORTER_PTRACE_ADVANCED_OK\nPTRACE_SYSCALL=OK\nPTRACE_GETREGSET_NT_PRSTATUS=OK\nPTRACE_GETREGSET_NT_ARM_SYSTEM_CALL=OK\nPTRACE_SETREGSET_NT_ARM_SYSTEM_CALL=OK");
     return (*env)->NewStringUTF(env, output);
 
 failed:
@@ -678,7 +678,7 @@ failed:
     kill(child, SIGKILL);
     while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
     snprintf(output, sizeof(output),
-             "PORTER_PTRACE_ADVANCED_FAILED\\nstage=%d\\nerrno=%d\\nerror=%s",
+             "PORTER_PTRACE_ADVANCED_FAILED\nstage=%d\nerrno=%d\nerror=%s",
              stage, saved, strerror(saved));
     return (*env)->NewStringUTF(env, output);
 }
