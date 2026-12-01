@@ -167,8 +167,8 @@ class MainActivity : Activity() {
         val status = LinuxRootfsLayout.prepare(filesDir)
         AlertDialog.Builder(this)
             .setTitle("ENTORNO LINUX · PREPARACIÓN")
-            .setMessage(status.summary + "\\n\\nUbicación privada:\\n" +
-                status.rootDirectory.absolutePath + "\\n\\n" +
+            .setMessage(status.summary + "\n\nUbicación privada:\n" +
+                status.rootDirectory.absolutePath + "\n\n" +
                 "Estado: rootfs todavía no instalado. Esta etapa solamente prepara directorios seguros; no descarga ni afirma tener Debian instalado.")
             .setPositiveButton("OK", null)
             .show()
