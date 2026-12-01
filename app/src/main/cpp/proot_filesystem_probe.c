@@ -14,7 +14,9 @@ static const char success[] =
     "nested_dirs=ok\nrelative_paths=ok\nsymbolic_links=ok\n"
     "missing_path_errno=ok\n"
     "PORTER_PROOT_FILESYSTEM_METADATA_OK\n"
-    "stat=ok\nsymlink_lstat=ok\nfaccessat_read_write=ok\n";
+    "stat=ok\nsymlink_lstat=ok\nfaccessat_read_write=ok\n"
+    "PORTER_PROOT_FILESYSTEM_RELATIVE_MUTATION_OK\n"
+    "renameat_relative=ok\nunlinkat_relative=ok\n";
 static const char fail_dir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nmkdirat failed\n";
 static const char fail_open[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nopenat failed\n";
 static const char fail_write[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nwrite failed\n";
@@ -251,8 +253,22 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall1(57, dirfd);
         emit_raw_result("PORTER_PROOT_FILESYSTEM_ERRNO_FAIL\nmissing path raw return=", missingfd); finish(13);
     }
-    if (syscall3(35, dirfd, (long)"nested/relative.txt", 0) < 0 ||
-        syscall3(35, dirfd, (long)"nested", 0x200) < 0) {
+    // Rename a nested file using dirfd-relative paths, reopen it, then unlink it.
+    if (syscall5(38, dirfd, (long)"nested/relative.txt", dirfd, (long)"nested/renamed.txt", 0) < 0) {
+        (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
+        (void)syscall3(35, dirfd, (long)"nested", 0x200);
+        (void)syscall1(57, dirfd);
+        emit("PORTER_PROOT_FILESYSTEM_RELATIVE_RENAME_FAIL\\nrenameat relative path failed\\n", length("PORTER_PROOT_FILESYSTEM_RELATIVE_RENAME_FAIL\\nrenameat relative path failed\\n")); finish(16);
+    }
+    long renamedfd = syscall4(56, dirfd, (long)"nested/renamed.txt", 0, 0);
+    if (renamedfd < 0 || syscall1(57, renamedfd) < 0 || syscall3(35, dirfd, (long)"nested/renamed.txt", 0) < 0) {
+        if (renamedfd >= 0) (void)syscall1(57, renamedfd);
+        (void)syscall3(35, dirfd, (long)"nested/renamed.txt", 0);
+        (void)syscall3(35, dirfd, (long)"nested", 0x200);
+        (void)syscall1(57, dirfd);
+        emit("PORTER_PROOT_FILESYSTEM_RELATIVE_UNLINK_FAIL\\nunlinkat relative path failed\\n", length("PORTER_PROOT_FILESYSTEM_RELATIVE_UNLINK_FAIL\\nunlinkat relative path failed\\n")); finish(17);
+    }
+    if (syscall3(35, dirfd, (long)"nested", 0x200) < 0) {
         (void)syscall1(57, dirfd);
         emit(fail_nested, length(fail_nested)); finish(10);
     }
