@@ -258,7 +258,7 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
         (void)syscall3(35, dirfd, (long)"nested", 0x200);
         (void)syscall1(57, dirfd);
-        emit("PORTER_PROOT_FILESYSTEM_RELATIVE_RENAME_FAIL\\nrenameat relative path failed\\n", length("PORTER_PROOT_FILESYSTEM_RELATIVE_RENAME_FAIL\\nrenameat relative path failed\\n")); finish(16);
+        emit("PORTER_PROOT_FILESYSTEM_RELATIVE_RENAME_FAIL\nrenameat relative path failed\n", length("PORTER_PROOT_FILESYSTEM_RELATIVE_RENAME_FAIL\nrenameat relative path failed\n")); finish(16);
     }
     long renamedfd = syscall4(56, dirfd, (long)"nested/renamed.txt", 0, 0);
     if (renamedfd < 0 || syscall1(57, renamedfd) < 0 || syscall3(35, dirfd, (long)"nested/renamed.txt", 0) < 0) {
@@ -266,7 +266,7 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall3(35, dirfd, (long)"nested/renamed.txt", 0);
         (void)syscall3(35, dirfd, (long)"nested", 0x200);
         (void)syscall1(57, dirfd);
-        emit("PORTER_PROOT_FILESYSTEM_RELATIVE_UNLINK_FAIL\\nunlinkat relative path failed\\n", length("PORTER_PROOT_FILESYSTEM_RELATIVE_UNLINK_FAIL\\nunlinkat relative path failed\\n")); finish(17);
+        emit("PORTER_PROOT_FILESYSTEM_RELATIVE_UNLINK_FAIL\nunlinkat relative path failed\n", length("PORTER_PROOT_FILESYSTEM_RELATIVE_UNLINK_FAIL\nunlinkat relative path failed\n")); finish(17);
     }
     if (syscall3(35, dirfd, (long)"nested", 0x200) < 0) {
         (void)syscall1(57, dirfd);
