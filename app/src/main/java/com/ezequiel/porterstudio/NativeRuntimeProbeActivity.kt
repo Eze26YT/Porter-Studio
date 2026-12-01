@@ -90,23 +90,25 @@ class NativeRuntimeProbeActivity : Activity() {
                 "\nDetalle: " + (e.message ?: "sin detalle")
         }
     }
-}
+
 
     private fun runPrivateExecProbe(): String {
         return try {
             val directory = File(filesDir, "runtime-probe")
             if (!directory.exists() && !directory.mkdirs()) {
-                return "PORTER_PRIVATE_EXEC_INCONCLUSIVE\\nNo se pudo crear el directorio privado."
+                return "PORTER_PRIVATE_EXEC_INCONCLUSIVE\nNo se pudo crear el directorio privado."
             }
             val executable = File(directory, "porter_exec_probe")
             assets.open("bin/porter_exec_probe").use { input ->
                 executable.outputStream().use { output -> input.copyTo(output) }
             }
             if (!executable.setExecutable(true, true)) {
-                return "PORTER_PRIVATE_EXEC_BLOCKED\\nNo se pudo marcar el ELF como ejecutable."
+                return "PORTER_PRIVATE_EXEC_BLOCKED\nNo se pudo marcar el ELF como ejecutable."
             }
             nativeProbePrivateExec(executable.absolutePath)
         } catch (e: Exception) {
-            "PORTER_PRIVATE_EXEC_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+            "PORTER_PRIVATE_EXEC_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
+
+}
