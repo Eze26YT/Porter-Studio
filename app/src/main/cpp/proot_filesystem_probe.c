@@ -17,7 +17,8 @@ static const char fail_chmod[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nfchmod faile
 static const char fail_rename[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrenameat failed\n";
 static const char fail_unlink[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nunlinkat failed\n";
 static const char fail_rmdir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrmdir failed\n";
-static const char fail_list[] = "PORTER_PROOT_FILESYSTEM_LIST_FAIL\ngetdents64 failed or entry missing\n";
+static const char fail_getdents[] = "PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\ngetdents64 returned an error or zero bytes\n";
+static const char fail_entry[] = "PORTER_PROOT_FILESYSTEM_ENTRY_FAIL\ngetdents64 returned data but before.txt was not detected\n";
 
 static inline long syscall1(long n, long a) {
     register long x0 __asm__("x0") = a;
@@ -101,27 +102,30 @@ __attribute__((noreturn)) void _start(void) {
     }
     char entries[512];
     long bytes = syscall3(61, dirfd, (long)entries, sizeof(entries));
-    int found = 0;
-    if (bytes > 0) {
-        long pos = 0;
-        while (pos < bytes) {
-            // linux_dirent64: name begins at byte 19; d_reclen at byte 16.
-            unsigned short reclen = *(unsigned short *)(entries + pos + 16);
-            const char *name = entries + pos + 19;
-            if (reclen < 20 || pos + reclen > bytes) break;
-            if (name[0] == 'b' && name[1] == 'e' && name[2] == 'f' &&
-                name[3] == 'o' && name[4] == 'r' && name[5] == 'e' &&
-                name[6] == '.' && name[7] == 't' && name[8] == 'x' &&
-                name[9] == 't' && name[10] == 0) found = 1;
-            pos += reclen;
-        }
+    if (bytes <= 0) {
+        (void)syscall1(57, dirfd);
+        (void)syscall3(35, -100, (long)old_path, 0);
+        (void)syscall3(35, -100, (long)dir, 0x200);
+        emit(fail_getdents, length(fail_getdents)); finish(8);
+    }
+    long pos = 0;
+    while (pos < bytes) {
+        // linux_dirent64: d_reclen at byte 16; name starts at byte 19.
+        unsigned short reclen = (unsigned short)((unsigned char)entries[pos + 16] |
+            ((unsigned short)(unsigned char)entries[pos + 17] << 8));
+        if (reclen < 20 || pos + reclen > bytes) break;
+        const char *name = entries + pos + 19;
+        if (name[0] == 'b' && name[1] == 'e' && name[2] == 'f' &&
+            name[3] == 'o' && name[4] == 'r' && name[5] == 'e' &&
+            name[6] == '.' && name[7] == 't' && name[8] == 'x' &&
+            name[9] == 't' && name[10] == 0) found = 1;
+        pos += reclen;
     }
     (void)syscall1(57, dirfd);
     if (!found) {
-        (void)syscall1(57, fd);
         (void)syscall3(35, -100, (long)old_path, 0);
         (void)syscall3(35, -100, (long)dir, 0x200);
-        emit(fail_list, length(fail_list)); finish(9);
+        emit(fail_entry, length(fail_entry)); finish(9);
     }
     // renameat(AT_FDCWD, old_path, AT_FDCWD, new_path)
     if (syscall5(38, -100, (long)old_path, -100, (long)new_path, 0) < 0) {
