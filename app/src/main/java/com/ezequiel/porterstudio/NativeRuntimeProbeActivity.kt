@@ -14,7 +14,7 @@ class NativeRuntimeProbeActivity : Activity() {
     private external fun nativeProbeExec(): String
     private external fun nativeProbePrivateExec(executablePath: String): String
     private external fun nativeProbeProot(executablePath: String, loaderPath: String): String
-    private external fun nativeProbeProotCommand(executablePath: String, loaderPath: String, rootfsPath: String, tempPath: String): String
+    private external fun nativeProbeProotCommand(executablePath: String, loaderPath: String, rootfsPath: String, tempPath: String, commandPath: String, commandArg: String?, bindSystem: Boolean): String
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +49,7 @@ class NativeRuntimeProbeActivity : Activity() {
             val privateExecOutput = runPrivateExecProbe()
             val prootOutput = runProotProbe()
             val prootCommandOutput = runProotCommandProbe()
+            val prootGuestOutput = runProotGuestProbe()
             val nativeSection = if (nativeOutput.contains("PORTER_NATIVE_PROBE_OK")) {
                 "BIBLIOTECA NATIVA JNI CONFIRMADA\n\n$nativeOutput"
             } else {
@@ -111,6 +112,7 @@ class NativeRuntimeProbeActivity : Activity() {
             nativeSection + "\n\n" + ptraceSection + "\n\n" + ptraceAdvancedSection + "\n\n" + execSection +
                 "\n\n" + packagedExecSection + "\n\n" + prootSection +
                 "\n\n" + prootCommandSection +
+                "\n\n" + prootGuestOutput +
                 "\n\nLa prueba usa un rootfs de laboratorio vacío y enlaza /system para ejecutar toybox. Todavía no valida una distribución Linux/glibc ni Ghidra."
         } catch (e: UnsatisfiedLinkError) {
             "NO SE PUDO CARGAR LA BIBLIOTECA NATIVA\n\n" +
@@ -179,10 +181,56 @@ class NativeRuntimeProbeActivity : Activity() {
                 executable.absolutePath,
                 loader.absolutePath,
                 rootfs.absolutePath,
-                tempDir.absolutePath
+                tempDir.absolutePath,
+                "/system/bin/toybox",
+                "true",
+                true
             )
         } catch (e: Exception) {
             "PORTER_PROOT_COMMAND_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+        }
+    }
+
+
+    private fun runProotGuestProbe(): String {
+        return try {
+            val nativeDir = File(applicationInfo.nativeLibraryDir)
+            val executable = File(nativeDir, "libporter_proot.so")
+            val loader = File(nativeDir, "libporter_proot_loader.so")
+            val guestPayload = File(nativeDir, "libporter_proot_guest_probe.so")
+            if (!executable.isFile || !loader.isFile || !guestPayload.isFile) {
+                return "PORTER_PROOT_GUEST_INCONCLUSIVE\nNo se encontró PRoot o el ELF invitado empaquetado."
+            }
+            val rootfs = File(filesDir, "proot-lab-rootfs")
+            val binDir = File(rootfs, "bin")
+            val tempDir = File(filesDir, "proot-tmp")
+            if (!binDir.mkdirs() && !binDir.isDirectory) {
+                return "PORTER_PROOT_GUEST_INCONCLUSIVE\nNo se pudo preparar /bin en el rootfs."
+            }
+            if (!tempDir.mkdirs() && !tempDir.isDirectory) {
+                return "PORTER_PROOT_GUEST_INCONCLUSIVE\nNo se pudo preparar el directorio temporal."
+            }
+            val guest = File(binDir, "porter-guest-probe")
+            guestPayload.copyTo(guest, overwrite = true)
+            if (!guest.setExecutable(true, true)) {
+                return "PORTER_PROOT_GUEST_INCONCLUSIVE\nNo se pudo marcar el ELF invitado como ejecutable."
+            }
+            val result = nativeProbeProotCommand(
+                executable.absolutePath,
+                loader.absolutePath,
+                rootfs.absolutePath,
+                tempDir.absolutePath,
+                "/bin/porter-guest-probe",
+                null,
+                false
+            )
+            if (result.contains("PORTER_PROOT_GUEST_ELF_OK")) {
+                "PRUEBA ELF ESTÁTICO DENTRO DE PROOT: CORRECTA\n$result"
+            } else {
+                "PRUEBA ELF ESTÁTICO DENTRO DE PROOT: FALLÓ O NO CONCLUYENTE\n$result"
+            }
+        } catch (e: Exception) {
+            "PORTER_PROOT_GUEST_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
 
