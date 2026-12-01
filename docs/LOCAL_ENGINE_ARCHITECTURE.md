@@ -33,6 +33,13 @@ Crear un gestor de motores con directorios privados versionados, manifiesto, has
 
 ### Etapa 2 — validar un runtime Linux
 
+Antes de instalar una distribución o Ghidra, ejecutar desde la propia app una prueba acotada de `fork()` y `ptrace(PTRACE_ATTACH/PTRACE_DETACH)` sobre un proceso hijo creado por Porter Studio. Registrar si Android permite la operación y limpiar siempre el proceso de prueba.
+
+Una prueba PTRACE positiva es solo un prerrequisito parcial: no demuestra que PRoot, sus interceptores, glibc, señales, namespaces ni un rootfs completo funcionen. Si PTRACE está bloqueado, no descargar ni instalar un rootfs para intentar forzarlo; evaluar una alternativa Android/Bionic.
+
+PRoot solo será aceptado si supera pruebas reales de compatibilidad con el sandbox Android, procesos, señales, almacenamiento y rendimiento. Evaluar también qué componentes deben compilarse específicamente para Android/Bionic.
+
+
 Comparar y probar opciones de entorno Linux ARM64 sin aplicación externa. PRoot solo será aceptado si supera pruebas reales de compatibilidad con el sandbox Android, procesos, señales, almacenamiento y rendimiento. Evaluar también qué componentes deben compilarse específicamente para Android/Bionic.
 
 ### Etapa 3 — Ghidra local
