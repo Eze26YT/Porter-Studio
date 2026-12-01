@@ -9,7 +9,10 @@ static const char success[] =
     "PORTER_PROOT_FILESYSTEM_DIRS_OK\n"
     "mkdir=ok\ncreate_in_dir=ok\nchmod=ok\nrename=ok\nunlink=ok\nrmdir=ok\n"
     "PORTER_PROOT_FILESYSTEM_LIST_OK\n"
-    "getdents64=ok\nentry_detected=ok\n";
+    "getdents64=ok\nentry_detected=ok\n"
+    "PORTER_PROOT_FILESYSTEM_ADVANCED_OK\n"
+    "nested_dirs=ok\nrelative_paths=ok\nsymbolic_links=ok\n"
+    "missing_path_errno=ok\n";
 static const char fail_dir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nmkdirat failed\n";
 static const char fail_open[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nopenat failed\n";
 static const char fail_write[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nwrite failed\n";
@@ -44,6 +47,9 @@ static void emit_raw_result(const char *prefix, long value) {
     emit(out, n);
 }
 static const char fail_entry[] = "PORTER_PROOT_FILESYSTEM_ENTRY_FAIL\ngetdents64 returned data but before.txt was not detected\n";
+static const char fail_nested[] = "PORTER_PROOT_FILESYSTEM_NESTED_FAIL\nnested directory creation failed\n";
+static const char fail_relative[] = "PORTER_PROOT_FILESYSTEM_RELATIVE_FAIL\nrelative path operation failed\n";
+static const char fail_symlink[] = "PORTER_PROOT_FILESYSTEM_SYMLINK_FAIL\nsymbolic link operation failed\n";
 
 static inline long syscall1(long n, long a) {
     register long x0 __asm__("x0") = a;
@@ -155,6 +161,71 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall3(35, -100, (long)dir, 0x200);
         emit(fail_entry, length(fail_entry)); finish(9);
     }
+    // Advanced checks: nested directories and paths relative to dirfd.
+    dirfd = syscall4(56, -100, (long)dir, 0, 0);
+    if (dirfd < 0 || syscall3(34, dirfd, (long)"nested", 0700) < 0) {
+        if (dirfd >= 0) (void)syscall1(57, dirfd);
+        (void)syscall3(35, -100, (long)old_path, 0);
+        (void)syscall3(35, -100, (long)dir, 0x200);
+        emit(fail_nested, length(fail_nested)); finish(10);
+    }
+    long nestedfd = syscall4(56, dirfd, (long)"nested/relative.txt", 0x241, 0600);
+    const char relative_payload[] = "relative-path-ok";
+    const unsigned long relative_len = length(relative_payload);
+    if (nestedfd < 0 || syscall3(64, nestedfd, (long)relative_payload, relative_len) != (long)relative_len) {
+        if (nestedfd >= 0) (void)syscall1(57, nestedfd);
+        (void)syscall3(35, dirfd, (long)"nested", 0x200);
+        (void)syscall1(57, dirfd);
+        emit(fail_relative, length(fail_relative)); finish(11);
+    }
+    (void)syscall1(57, nestedfd);
+    nestedfd = syscall4(56, dirfd, (long)"nested/relative.txt", 0, 0);
+    char relative_readback[32];
+    long relative_bytes = nestedfd < 0 ? nestedfd : syscall3(63, nestedfd, (long)relative_readback, sizeof(relative_readback));
+    if (nestedfd >= 0) (void)syscall1(57, nestedfd);
+    int relative_ok = relative_bytes == (long)relative_len;
+    for (unsigned long i = 0; relative_ok && i < relative_len; ++i)
+        if (relative_readback[i] != relative_payload[i]) relative_ok = 0;
+    if (!relative_ok) {
+        (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
+        (void)syscall3(35, dirfd, (long)"nested", 0x200);
+        (void)syscall1(57, dirfd);
+        emit(fail_relative, length(fail_relative)); finish(11);
+    }
+    // symlinkat(target, dirfd, linkpath), then readlinkat verifies its target.
+    if (syscall3(36, (long)"nested/relative.txt", dirfd, (long)"nested-link") < 0) {
+        (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
+        (void)syscall3(35, dirfd, (long)"nested", 0x200);
+        (void)syscall1(57, dirfd);
+        emit(fail_symlink, length(fail_symlink)); finish(12);
+    }
+    char link_target[64];
+    long link_bytes = syscall4(78, dirfd, (long)"nested-link", (long)link_target, sizeof(link_target));
+    const char expected_target[] = "nested/relative.txt";
+    int link_ok = link_bytes == (long)length(expected_target);
+    for (unsigned long i = 0; link_ok && i < length(expected_target); ++i)
+        if (link_target[i] != expected_target[i]) link_ok = 0;
+    if (!link_ok || syscall3(35, dirfd, (long)"nested-link", 0) < 0) {
+        (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
+        (void)syscall3(35, dirfd, (long)"nested", 0x200);
+        (void)syscall1(57, dirfd);
+        emit(fail_symlink, length(fail_symlink)); finish(12);
+    }
+    // A missing relative path must fail with -ENOENT (-2).
+    long missingfd = syscall4(56, dirfd, (long)"does-not-exist", 0, 0);
+    if (missingfd != -2) {
+        if (missingfd >= 0) (void)syscall1(57, missingfd);
+        (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
+        (void)syscall3(35, dirfd, (long)"nested", 0x200);
+        (void)syscall1(57, dirfd);
+        emit_raw_result("PORTER_PROOT_FILESYSTEM_ERRNO_FAIL\nmissing path raw return=", missingfd); finish(13);
+    }
+    if (syscall3(35, dirfd, (long)"nested/relative.txt", 0) < 0 ||
+        syscall3(35, dirfd, (long)"nested", 0x200) < 0) {
+        (void)syscall1(57, dirfd);
+        emit(fail_nested, length(fail_nested)); finish(10);
+    }
+    (void)syscall1(57, dirfd);
     // renameat(AT_FDCWD, old_path, AT_FDCWD, new_path)
     if (syscall5(38, -100, (long)old_path, -100, (long)new_path, 0) < 0) {
         (void)syscall3(35, -100, (long)old_path, 0);
