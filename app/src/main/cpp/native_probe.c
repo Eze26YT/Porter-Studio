@@ -275,11 +275,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePrivateExec
     while (waited < 0 && errno == EINTR);
     (*env)->ReleaseStringUTFChars(env, executable_path, path);
 
-    if (timed_out) {
-        snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_TIMEOUT\\ntimeout_seconds=30\\ndiagnostic_bytes_omitted=%zu\\n%s",
-                 dropped, captured);
-    } else if (waited != child || error_bytes < 0) {
+    if (waited != child || error_bytes < 0) {
         int saved = errno;
         snprintf(output, sizeof(output),
                  "PORTER_PRIVATE_EXEC_INCONCLUSIVE\nCould not collect process result: %s\n%s",
@@ -640,7 +636,11 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
     (*env)->ReleaseStringUTFChars(env, command_path, command);
     if (argument != NULL) (*env)->ReleaseStringUTFChars(env, command_arg, argument);
 
-    if (waited != child || error_bytes < 0) {
+    if (timed_out) {
+        snprintf(output, sizeof(output),
+                 "PORTER_PROOT_COMMAND_TIMEOUT\\ntimeout_seconds=30\\ndiagnostic_bytes_omitted=%zu\\n%s",
+                 dropped, captured);
+    } else if (waited != child || error_bytes < 0) {
         int saved = errno;
         snprintf(output, sizeof(output),
                  "PORTER_PROOT_COMMAND_INCONCLUSIVE\nCould not collect process result: %s\ndiagnostic_bytes_omitted=%zu\n%s",
