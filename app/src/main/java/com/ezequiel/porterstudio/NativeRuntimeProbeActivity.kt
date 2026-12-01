@@ -57,6 +57,7 @@ class NativeRuntimeProbeActivity : Activity() {
             val prootSignalOutput = runProotSignalProbe()
             val prootPipeOutput = runProotPipeProbe()
             val prootSocketpairOutput = runProotSocketpairProbe()
+            val prootPollOutput = runProotPollProbe()
             val nativeSection = if (nativeOutput.contains("PORTER_NATIVE_PROBE_OK")) {
                 "BIBLIOTECA NATIVA JNI CONFIRMADA\n\n$nativeOutput"
             } else {
@@ -127,6 +128,7 @@ class NativeRuntimeProbeActivity : Activity() {
                 "\n\n" + prootSignalOutput +
                 "\n\n" + prootPipeOutput +
                 "\n\n" + prootSocketpairOutput +
+                "\n\n" + prootPollOutput +
                 "\n\nLas pruebas usan un rootfs de laboratorio. Todavía no validan una distribución Linux/glibc ni Ghidra."
         } catch (e: UnsatisfiedLinkError) {
             "NO SE PUDO CARGAR LA BIBLIOTECA NATIVA\n\n" +
@@ -561,6 +563,50 @@ class NativeRuntimeProbeActivity : Activity() {
             }
         } catch (e: Exception) {
             "PORTER_PROOT_SOCKETPAIR_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+        }
+    }
+
+
+    private fun runProotPollProbe(): String {
+        return try {
+            val nativeDir = File(applicationInfo.nativeLibraryDir)
+            val proot = File(nativeDir, "libporter_proot.so")
+            val loader = File(nativeDir, "libporter_proot_loader.so")
+            val payload = File(nativeDir, "libporter_proot_poll_probe.so")
+            if (!proot.isFile || !loader.isFile || !payload.isFile) {
+                return "PORTER_PROOT_POLL_INCONCLUSIVE\\nNo se encontró PRoot o el ELF de prueba poll."
+            }
+            val rootfs = File(filesDir, "proot-lab-rootfs")
+            val binDir = File(rootfs, "bin")
+            val tempDir = File(filesDir, "proot-tmp")
+            if (!binDir.mkdirs() && !binDir.isDirectory) {
+                return "PORTER_PROOT_POLL_INCONCLUSIVE\\nNo se pudo preparar /bin del rootfs."
+            }
+            if (!tempDir.mkdirs() && !tempDir.isDirectory) {
+                return "PORTER_PROOT_POLL_INCONCLUSIVE\\nNo se pudo preparar el directorio temporal."
+            }
+            val guest = File(binDir, "porter-poll-probe")
+            payload.copyTo(guest, overwrite = true)
+            if (!guest.setExecutable(true, true)) {
+                return "PORTER_PROOT_POLL_INCONCLUSIVE\\nNo se pudo marcar el ELF como ejecutable."
+            }
+            val result = nativeProbeProotCommand(
+                proot.absolutePath,
+                loader.absolutePath,
+                rootfs.absolutePath,
+                tempDir.absolutePath,
+                "/bin/porter-poll-probe",
+                null,
+                false
+            )
+            if (result.contains("PORTER_PROOT_COMMAND_OK") &&
+                result.contains("PORTER_PROOT_POLL_OK")) {
+                "PRUEBA POLL DENTRO DE PROOT: CORRECTA\\n$result"
+            } else {
+                "PRUEBA POLL DENTRO DE PROOT: FALLÓ O NO CONCLUYENTE\\n$result"
+            }
+        } catch (e: Exception) {
+            "PORTER_PROOT_POLL_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
 
