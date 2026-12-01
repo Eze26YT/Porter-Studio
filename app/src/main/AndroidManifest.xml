@@ -17,6 +17,9 @@
         android:supportsRtl="true">
 
         <activity
+            android:name=".NativeRuntimeProbeActivity"
+            android:exported="false" />
+        <activity
             android:name=".TermuxBridgeTestActivity"
             android:exported="false"
             android:launchMode="singleTop" />
