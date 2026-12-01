@@ -66,19 +66,19 @@ class NativeRuntimeProbeActivity : Activity() {
                 else ->
                     "PRUEBA FORK / EXEC: INCONCLUSA\n$execOutput"
             }
-            val privateExecSection = when {
+            val packagedExecSection = when {
                 privateExecOutput.contains("PORTER_PRIVATE_EXEC_OK") ->
-                    "PRUEBA ELF EN ALMACENAMIENTO PRIVADO: CORRECTA\n$privateExecOutput"
+                    "PRUEBA ELF DESDE nativeLibraryDir: CORRECTA\n$privateExecOutput"
                 privateExecOutput.contains("PORTER_PRIVATE_EXEC_BLOCKED") ||
                     privateExecOutput.contains("PORTER_PRIVATE_EXEC_FAILED") ||
                     privateExecOutput.contains("PORTER_PRIVATE_EXEC_UNAVAILABLE") ->
-                    "PRUEBA ELF EN ALMACENAMIENTO PRIVADO: FALLÓ\n$privateExecOutput"
+                    "PRUEBA ELF DESDE nativeLibraryDir: FALLÓ\n$privateExecOutput"
                 else ->
-                    "PRUEBA ELF EN ALMACENAMIENTO PRIVADO: INCONCLUSA\n$privateExecOutput"
+                    "PRUEBA ELF DESDE nativeLibraryDir: INCONCLUSA\n$privateExecOutput"
             }
             nativeSection + "\n\n" + ptraceSection + "\n\n" + execSection +
-                "\n\n" + privateExecSection +
-                "\n\nEsta prueba usa un ELF ARM64 mínimo compilado con Android NDK y copiado al almacenamiento privado. Aunque funcione, no demuestra compatibilidad de PRoot, glibc ni Ghidra."
+                "\n\n" + packagedExecSection +
+                "\n\nEsta prueba ejecuta un ELF ARM64 empaquetado como biblioteca nativa y extraído por Android. Aunque funcione, no demuestra compatibilidad de PRoot, glibc ni Ghidra."
         } catch (e: UnsatisfiedLinkError) {
             "NO SE PUDO CARGAR LA BIBLIOTECA NATIVA\n\n" +
                 "Tipo: " + e.javaClass.simpleName +
@@ -94,21 +94,16 @@ class NativeRuntimeProbeActivity : Activity() {
 
     private fun runPrivateExecProbe(): String {
         return try {
-            val directory = File(filesDir, "runtime-probe")
-            if (!directory.exists() && !directory.mkdirs()) {
-                return "PORTER_PRIVATE_EXEC_INCONCLUSIVE\nNo se pudo crear el directorio privado."
+            val executable = File(applicationInfo.nativeLibraryDir, "libporter_exec_probe.so")
+            if (!executable.isFile) {
+                return "PORTER_PRIVATE_EXEC_INCONCLUSIVE\\nNo se encontró el ELF empaquetado en nativeLibraryDir: ${executable.absolutePath}"
             }
-            val executable = File(directory, "porter_exec_probe")
-            assets.open("bin/porter_exec_probe").use { input ->
-                executable.outputStream().use { output -> input.copyTo(output) }
-            }
-            if (!executable.setExecutable(true, true)) {
-                return "PORTER_PRIVATE_EXEC_BLOCKED\nNo se pudo marcar el ELF como ejecutable."
+            if (!executable.canExecute()) {
+                return "PORTER_PRIVATE_EXEC_BLOCKED\\nEl archivo está instalado, pero Android no lo marca como ejecutable: ${executable.absolutePath}"
             }
             nativeProbePrivateExec(executable.absolutePath)
         } catch (e: Exception) {
-            "PORTER_PRIVATE_EXEC_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+            "PORTER_PRIVATE_EXEC_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
-
 }
