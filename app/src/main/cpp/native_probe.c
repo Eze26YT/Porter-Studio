@@ -12,6 +12,7 @@
 #include <signal.h>
 #include <fcntl.h>
 #include <stdlib.h>
+#include <stdint.h>
 
 JNIEXPORT jstring JNICALL
 Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbe(
@@ -632,7 +633,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtraceAdvan
     do { if (waitpid(child, &status, 0) < 0 && errno == EINTR) continue; else break; } while (1);
     if (!WIFSTOPPED(status)) { saved = EPROTO; stage = 2; goto failed; }
 
-    if (ptrace(PTRACE_SETOPTIONS, child, NULL, (void *) PTRACE_O_TRACESYSGOOD) != 0) {
+    if (ptrace(PTRACE_SETOPTIONS, child, NULL, (void *) (uintptr_t) PTRACE_O_TRACESYSGOOD) != 0) {
         saved = errno; stage = 3; goto failed;
     }
     if (ptrace(PTRACE_SYSCALL, child, NULL, NULL) != 0) {
