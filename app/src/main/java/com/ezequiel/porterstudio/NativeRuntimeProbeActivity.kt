@@ -51,6 +51,7 @@ class NativeRuntimeProbeActivity : Activity() {
             val prootCommandOutput = runProotCommandProbe()
             val prootGuestOutput = runProotGuestProbe()
             val prootDynamicGuestOutput = runProotDynamicGuestProbe()
+            val prootDirectLinkerOutput = runProotDirectLinkerProbe()
             val nativeSection = if (nativeOutput.contains("PORTER_NATIVE_PROBE_OK")) {
                 "BIBLIOTECA NATIVA JNI CONFIRMADA\n\n$nativeOutput"
             } else {
@@ -115,6 +116,7 @@ class NativeRuntimeProbeActivity : Activity() {
                 "\n\n" + prootCommandSection +
                 "\n\n" + prootGuestOutput +
                 "\n\n" + prootDynamicGuestOutput +
+                "\n\n" + prootDirectLinkerOutput +
                 "\n\nLas pruebas usan un rootfs de laboratorio. Todavía no validan una distribución Linux/glibc ni Ghidra."
         } catch (e: UnsatisfiedLinkError) {
             "NO SE PUDO CARGAR LA BIBLIOTECA NATIVA\n\n" +
@@ -193,6 +195,49 @@ class NativeRuntimeProbeActivity : Activity() {
         }
     }
 
+
+    private fun runProotDirectLinkerProbe(): String {
+        return try {
+            val nativeDir = File(applicationInfo.nativeLibraryDir)
+            val executable = File(nativeDir, "libporter_proot.so")
+            val loader = File(nativeDir, "libporter_proot_loader.so")
+            val guestPayload = File(nativeDir, "libporter_proot_dynamic_guest_probe.so")
+            if (!executable.isFile || !loader.isFile || !guestPayload.isFile) {
+                return "PORTER_PROOT_DIRECT_LINKER_INCONCLUSIVE\nNo se encontró PRoot o el ELF dinámico invitado."
+            }
+            val rootfs = File(filesDir, "proot-lab-rootfs")
+            val binDir = File(rootfs, "bin")
+            val tempDir = File(filesDir, "proot-tmp")
+            if (!binDir.mkdirs() && !binDir.isDirectory) {
+                return "PORTER_PROOT_DIRECT_LINKER_INCONCLUSIVE\nNo se pudo preparar /bin."
+            }
+            if (!tempDir.mkdirs() && !tempDir.isDirectory) {
+                return "PORTER_PROOT_DIRECT_LINKER_INCONCLUSIVE\nNo se pudo preparar el directorio temporal."
+            }
+            val guest = File(binDir, "porter-dynamic-guest-probe")
+            guestPayload.copyTo(guest, overwrite = true)
+            if (!guest.setExecutable(true, true)) {
+                return "PORTER_PROOT_DIRECT_LINKER_INCONCLUSIVE\nNo se pudo marcar el ELF como ejecutable."
+            }
+            val result = nativeProbeProotCommand(
+                executable.absolutePath,
+                loader.absolutePath,
+                rootfs.absolutePath,
+                tempDir.absolutePath,
+                "/system/bin/linker64",
+                "/bin/porter-dynamic-guest-probe",
+                true
+            )
+            if (result.contains("PORTER_PROOT_COMMAND_OK") &&
+                result.contains("PORTER_PROOT_DYNAMIC_ELF_OK")) {
+                "PRUEBA LINKER64 INVOCADO DIRECTAMENTE DENTRO DE PROOT: CORRECTA\n$result"
+            } else {
+                "PRUEBA LINKER64 INVOCADO DIRECTAMENTE DENTRO DE PROOT: FALLÓ O NO CONCLUYENTE\n$result"
+            }
+        } catch (e: Exception) {
+            "PORTER_PROOT_DIRECT_LINKER_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+        }
+    }
 
     private fun runProotDynamicGuestProbe(): String {
         return try {
