@@ -368,7 +368,7 @@ class NativeRuntimeProbeActivity : Activity() {
             )
             if (result.contains("PORTER_PROOT_COMMAND_OK") &&
                 result.contains("PORTER_PROOT_FILESYSTEM_IO_OK") &&
-                result.contains("PORTER_PROOT_FILESYSTEM_DIRS_OK")) {
+                result.contains("PORTER_PROOT_FILESYSTEM_DIRS_OK") &&\n                result.contains("PORTER_PROOT_FILESYSTEM_LIST_OK")) {
                 "PRUEBA FILESYSTEM ELF DENTRO DE PROOT: CORRECTA\n$result"
             } else {
                 "PRUEBA FILESYSTEM ELF DENTRO DE PROOT: FALLÓ O NO CONCLUYENTE\n$result"
