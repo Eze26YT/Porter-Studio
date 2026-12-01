@@ -119,7 +119,7 @@ __attribute__((noreturn)) void _start(void) {
     }
     (void)syscall1(57, fd);
     // List directory contents using getdents64 and confirm the expected entry.
-    long dirfd = syscall4(56, -100, (long)dir, 0x10000 | 0x80000, 0);
+    long dirfd = syscall4(56, -100, (long)dir, 0, 0);
     if (dirfd < 0) {
         (void)syscall1(57, fd);
         (void)syscall3(35, -100, (long)old_path, 0);
