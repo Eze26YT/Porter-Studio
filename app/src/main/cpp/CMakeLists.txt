@@ -39,3 +39,17 @@ add_custom_command(TARGET porter_proot_guest_probe POST_BUILD
     COMMENT "Packaging freestanding ARM64 PRoot guest probe"
     VERBATIM
 )
+
+# Dynamically linked Android/Bionic ELF used to compare against the
+# freestanding guest. This should contain PT_INTERP and require linker64/libc.
+add_executable(porter_proot_dynamic_guest_probe proot_dynamic_guest_probe.c)
+set_target_properties(porter_proot_dynamic_guest_probe PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+target_compile_options(porter_proot_dynamic_guest_probe PRIVATE -Wall -Wextra -Werror -fPIE)
+target_link_options(porter_proot_dynamic_guest_probe PRIVATE -pie)
+add_custom_command(TARGET porter_proot_dynamic_guest_probe POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:porter_proot_dynamic_guest_probe>" "${PORTER_PROBE_ABI_DIR}/libporter_proot_dynamic_guest_probe.so"
+    COMMENT "Packaging dynamically linked ARM64 PRoot guest probe"
+    VERBATIM
+)
