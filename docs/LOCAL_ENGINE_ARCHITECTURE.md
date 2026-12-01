@@ -54,6 +54,16 @@ La primera compilación en el dispositivo abortó al iniciar porque el segmento 
 
 Si el arranque funciona, el siguiente paso será un directorio raíz de prueba mínimo y un comando trivial, seguido de pruebas de interceptores ptrace, llamadas al sistema, señales, rutas, permisos y acceso al almacenamiento privado. No descargar una distribución completa ni Ghidra hasta superar esas pruebas. Si falla, registrar el error exacto y adaptar el build/runtime antes de avanzar.
 
+#### Prueba 3A — comando Android dentro de PRoot
+
+La siguiente prueba prepara un rootfs de laboratorio vacío dentro de `filesDir/proot-lab-rootfs`, crea el destino `/system/bin` y ejecuta:
+
+```sh
+proot -r <rootfs-de-laboratorio> -b /system:/system /system/bin/toybox true
+```
+
+El ejecutable y su loader siguen cargándose desde `nativeLibraryDir`; el rootfs de prueba no descarga ni instala archivos de terceros. Un resultado `PORTER_PROOT_COMMAND_OK` con código 0 confirma que PRoot pudo iniciar y supervisar un comando Android/Bionic a través de su mecanismo de interceptación en este escenario acotado. No demuestra compatibilidad con binarios Linux/glibc, una distribución completa, namespaces ni Ghidra. Si falla, conservar stdout/stderr y el estado exacto antes de ampliar el entorno.
+
 Fuente de compilación: [berilevi/proot-static](https://github.com/berilevi/proot-static), commit fijado indicado arriba. PRoot está bajo GPL-2.0-or-later; revisar `docs/THIRD_PARTY_NOTICES.md` antes de distribuir APKs.
 
 ### Etapa 4 — Ghidra local
