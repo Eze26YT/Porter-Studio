@@ -17,6 +17,7 @@ static const char fail_chmod[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nfchmod faile
 static const char fail_rename[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrenameat failed\n";
 static const char fail_unlink[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nunlinkat failed\n";
 static const char fail_rmdir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrmdir failed\n";
+static const char fail_list[] = "PORTER_PROOT_FILESYSTEM_LIST_FAIL\ngetdents64 failed or entry missing\n";
 
 static inline long syscall1(long n, long a) {
     register long x0 __asm__("x0") = a;
