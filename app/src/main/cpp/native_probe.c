@@ -147,8 +147,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeExec(
         execve("/system/bin/toybox", argv, environ);
         int saved = errno;
         (void) write(error_pipe[1], &saved, sizeof(saved));
-        _exit(127);
-    }
+        _exit(127);    }
 
     close(error_pipe[1]);
     ssize_t bytes_read;
@@ -297,8 +296,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePrivateExec
     } else if (WIFSIGNALED(status)) {
         snprintf(output, sizeof(output),
                  "PORTER_PRIVATE_EXEC_FAILED\nsignal=%d\n%s",
-                 WTERMSIG(status), captured);
-    } else {
+                 WTERMSIG(status), captured);    } else {
         snprintf(output, sizeof(output), "PORTER_PRIVATE_EXEC_INCONCLUSIVE\nunknown child status\n%s", captured);
     }
     return (*env)->NewStringUTF(env, output);
@@ -447,8 +445,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProot(
  * a Linux distribution or modifying the device filesystem.
  */
 JNIEXPORT jstring JNICALL
-Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotCommand(
-        JNIEnv *env, jobject thiz, jstring executable_path, jstring loader_path,
+Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotCommand(        JNIEnv *env, jobject thiz, jstring executable_path, jstring loader_path,
         jstring rootfs_path, jstring temp_path, jstring command_path,
         jstring command_arg, jboolean bind_system) {
     (void) thiz;
@@ -555,6 +552,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         int ai = 0;
         argv[ai++] = (char *) "porter-proot";
         argv[ai++] = (char *) "-0"; /* Simulate root inside Debian so dpkg/apt can manage packages. */
+        argv[ai++] = (char *) "-l"; /* Emulate hard links as symlinks on Android app-private storage. */
         argv[ai++] = (char *) "-v";
         argv[ai++] = (char *) "2";
         argv[ai++] = (char *) "-r";
@@ -597,8 +595,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
             if (errno == EINTR) continue;
             break;
         }
-        count = read(stdout_pipe[0], read_buffer, sizeof(read_buffer));
-        if (count <= 0) {
+        count = read(stdout_pipe[0], read_buffer, sizeof(read_buffer));        if (count <= 0) {
             if (count < 0 && errno == EINTR) continue;
             break;
         }
@@ -747,7 +744,6 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtraceAdvan
     snprintf(output, sizeof(output),
              "PORTER_PTRACE_ADVANCED_OK\nPTRACE_SYSCALL=OK\nPTRACE_GETREGSET_NT_PRSTATUS=OK\nPTRACE_GETREGSET_NT_ARM_SYSTEM_CALL=OK\nPTRACE_SETREGSET_NT_ARM_SYSTEM_CALL=OK");
     return (*env)->NewStringUTF(env, output);
-
 failed:
     (void) ptrace(PTRACE_DETACH, child, NULL, NULL);
     kill(child, SIGKILL);
@@ -845,6 +841,7 @@ Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeStartSession(
         int ai = 0;
         argv[ai++] = (char *) "porter-proot";
         argv[ai++] = (char *) "-0"; /* Simulate root inside Debian; Android itself remains unrooted. */
+        argv[ai++] = (char *) "-l"; /* Emulate hard links as symlinks on Android app-private storage. */
         argv[ai++] = (char *) "-r";
         argv[ai++] = (char *) rootfs;
         argv[ai++] = (char *) "-b";
@@ -897,8 +894,7 @@ Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeReadSession(
     if (fd < 0 || fd != porter_session_master) return (*env)->NewStringUTF(env, "");
     struct pollfd item = { .fd = fd, .events = POLLIN | POLLHUP, .revents = 0 };
     int ready;
-    do { ready = poll(&item, 1, timeout_ms < 0 ? 0 : timeout_ms); }
-    while (ready < 0 && errno == EINTR);
+    do { ready = poll(&item, 1, timeout_ms < 0 ? 0 : timeout_ms); }    while (ready < 0 && errno == EINTR);
     if (ready <= 0) return (*env)->NewStringUTF(env, "");
     char buffer[4096];
     ssize_t count = read(fd, buffer, sizeof(buffer) - 1);
