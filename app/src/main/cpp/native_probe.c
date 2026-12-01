@@ -293,3 +293,130 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePrivateExec
     }
     return (*env)->NewStringUTF(env, output);
 }
+
+
+/* Starts the Android/Bionic PRoot binary and asks it for its version. */
+JNIEXPORT jstring JNICALL
+Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProot(
+        JNIEnv *env, jobject thiz, jstring executable_path, jstring loader_path) {
+    (void) thiz;
+    char output[1536];
+    char captured[1024];
+    size_t used = 0;
+    int stdout_pipe[2];
+    int error_pipe[2];
+    int exec_error = 0;
+    int status = 0;
+
+    const char *executable = (*env)->GetStringUTFChars(env, executable_path, NULL);
+    const char *loader = (*env)->GetStringUTFChars(env, loader_path, NULL);
+    if (executable == NULL || loader == NULL) {
+        if (executable != NULL) (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        if (loader != NULL) (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        return (*env)->NewStringUTF(env, "PORTER_PROOT_INCONCLUSIVE\\nCould not read PRoot paths.");
+    }
+
+    size_t loader_env_size = strlen(loader) + sizeof("PROOT_LOADER=");
+    char *loader_env = malloc(loader_env_size);
+    if (loader_env == NULL) {
+        (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        return (*env)->NewStringUTF(env, "PORTER_PROOT_INCONCLUSIVE\\nCould not allocate environment.");
+    }
+    snprintf(loader_env, loader_env_size, "PROOT_LOADER=%s", loader);
+
+    if (pipe(stdout_pipe) != 0 || pipe(error_pipe) != 0) {
+        int saved = errno;
+        if (stdout_pipe[0] >= 0) { close(stdout_pipe[0]); close(stdout_pipe[1]); }
+        free(loader_env);
+        (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        snprintf(output, sizeof(output), "PORTER_PROOT_INCONCLUSIVE\\npipe failed: %s", strerror(saved));
+        return (*env)->NewStringUTF(env, output);
+    }
+    if (fcntl(error_pipe[1], F_SETFD, FD_CLOEXEC) == -1) {
+        int saved = errno;
+        close(stdout_pipe[0]); close(stdout_pipe[1]);
+        close(error_pipe[0]); close(error_pipe[1]);
+        free(loader_env);
+        (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        snprintf(output, sizeof(output), "PORTER_PROOT_INCONCLUSIVE\\nfcntl failed: %s", strerror(saved));
+        return (*env)->NewStringUTF(env, output);
+    }
+
+    pid_t child = fork();
+    if (child < 0) {
+        int saved = errno;
+        close(stdout_pipe[0]); close(stdout_pipe[1]);
+        close(error_pipe[0]); close(error_pipe[1]);
+        free(loader_env);
+        (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        snprintf(output, sizeof(output), "PORTER_PROOT_UNAVAILABLE\\nfork failed: %s", strerror(saved));
+        return (*env)->NewStringUTF(env, output);
+    }
+
+    if (child == 0) {
+        close(stdout_pipe[0]);
+        close(error_pipe[0]);
+        if (dup2(stdout_pipe[1], STDOUT_FILENO) < 0 ||
+            dup2(stdout_pipe[1], STDERR_FILENO) < 0) {
+            int saved = errno;
+            (void) write(error_pipe[1], &saved, sizeof(saved));
+            _exit(126);
+        }
+        close(stdout_pipe[1]);
+        char *const argv[] = { (char *) "porter-proot", (char *) "--version", NULL };
+        char *const child_env[] = { loader_env, (char *) "PATH=/system/bin", NULL };
+        execve(executable, argv, child_env);
+        int saved = errno;
+        (void) write(error_pipe[1], &saved, sizeof(saved));
+        _exit(127);
+    }
+
+    close(stdout_pipe[1]);
+    close(error_pipe[1]);
+    ssize_t count;
+    while ((count = read(stdout_pipe[0], captured + used, sizeof(captured) - used - 1)) > 0) {
+        used += (size_t) count;
+        if (used >= sizeof(captured) - 1) break;
+    }
+    captured[used] = '\\0';
+    close(stdout_pipe[0]);
+
+    ssize_t error_bytes;
+    do { error_bytes = read(error_pipe[0], &exec_error, sizeof(exec_error)); }
+    while (error_bytes < 0 && errno == EINTR);
+    close(error_pipe[0]);
+
+    pid_t waited;
+    do { waited = waitpid(child, &status, 0); }
+    while (waited < 0 && errno == EINTR);
+
+    free(loader_env);
+    (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+    (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+
+    if (waited != child || error_bytes < 0) {
+        int saved = errno;
+        snprintf(output, sizeof(output),
+                 "PORTER_PROOT_INCONCLUSIVE\\nCould not collect process result: %s\\n%s",
+                 strerror(saved), captured);
+    } else if (error_bytes > 0) {
+        snprintf(output, sizeof(output),
+                 "PORTER_PROOT_EXEC_BLOCKED\\nexecve failed: %s (errno=%d)\\n%s",
+                 strerror(exec_error), exec_error, captured);
+    } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
+        snprintf(output, sizeof(output), "PORTER_PROOT_START_OK\\n%s", captured);
+    } else if (WIFEXITED(status)) {
+        snprintf(output, sizeof(output), "PORTER_PROOT_START_FAILED\\nexit_code=%d\\n%s",
+                 WEXITSTATUS(status), captured);
+    } else if (WIFSIGNALED(status)) {
+        snprintf(output, sizeof(output), "PORTER_PROOT_START_FAILED\\nsignal=%d\\n%s",
+                 WTERMSIG(status), captured);
+    } else {
+        snprintf(output, sizeof(output), "PORTER_PROOT_INCONCLUSIVE\\nunknown child status\\n%s", captured);
+    }
+    return (*env)->NewStringUTF(env, output);
+}
