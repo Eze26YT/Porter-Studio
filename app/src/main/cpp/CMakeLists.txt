@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(porter_native_probe C)
 
-# Build a shared Android library. Android loads this through JNI; it does
-# not attempt to execute a standalone ELF from the app's files directory.
+# Build the JNI library and a tiny standalone ELF. The ELF is packaged as an
+# asset and copied to app-private storage solely for the execve capability test.
 add_library(porter_native_probe SHARED native_probe.c)
 target_compile_options(porter_native_probe PRIVATE -Wall -Wextra -Werror)
 
