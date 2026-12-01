@@ -35,7 +35,7 @@ static inline long syscall4(long n, long a, long b, long c, long d) {
 static inline void emit(const char *s, unsigned long n) {
     (void)syscall3(64, 1, (long)s, (long)n); // write
 }
-static inline void finish(long code) {
+__attribute__((noreturn)) static inline void finish(long code) {
     (void)syscall1(93, code); // exit
     __builtin_unreachable();
 }
