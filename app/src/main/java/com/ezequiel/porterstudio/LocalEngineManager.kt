@@ -2,41 +2,83 @@ package com.ezequiel.porterstudio
 
 import android.app.AlertDialog
 import android.content.Context
-import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import kotlin.concurrent.thread
 
 /**
- * First local-engine storage foundation.
+ * App-private storage and catalog foundation.
  *
- * This manager only prepares and verifies app-private storage. It does not
- * download, install, or execute third-party engines.
+ * Catalog entries describe planned tools only. They are NOT installed engines.
+ * No network download or third-party code execution happens here.
  */
 internal object LocalEngineManager {
     private const val ROOT_DIRECTORY = "engines"
     private const val PROBE_FILE = ".porter_storage_probe.tmp"
+    private const val CATALOG_FILE = "catalog.json"
+
+    enum class EngineStatus {
+        NOT_INSTALLED,
+        INSTALLING,
+        READY,
+        BROKEN,
+        UPDATE_AVAILABLE
+    }
+
+    data class EngineDefinition(
+        val id: String,
+        val name: String,
+        val version: String,
+        val description: String,
+        val status: EngineStatus
+    )
 
     data class StorageReport(
         val rootPath: String,
-        val engineDirectories: Int,
+        val installedEngineDirectories: Int,
         val freeBytes: Long,
         val probeHash: String
     )
 
-    fun runStorageSelfTest(context: Context): StorageReport {
-        val root = File(context.filesDir, ROOT_DIRECTORY)
-        if (!root.exists() && !root.mkdirs()) {
-            throw IllegalStateException("No se pudo crear el directorio privado de motores.")
-        }
-        if (!root.isDirectory) {
-            throw IllegalStateException("La ruta de motores existe, pero no es un directorio.")
-        }
+    private val plannedEngines = listOf(
+        EngineDefinition(
+            id = "ghidra",
+            name = "Ghidra",
+            version = "12.2",
+            description = "Ingeniería inversa y análisis de binarios.",
+            status = EngineStatus.NOT_INSTALLED
+        ),
+        EngineDefinition(
+            id = "llvm",
+            name = "LLVM / Clang",
+            version = "Por definir",
+            description = "Compilador y herramientas de construcción nativa.",
+            status = EngineStatus.NOT_INSTALLED
+        ),
+        EngineDefinition(
+            id = "cmake-ninja",
+            name = "CMake / Ninja",
+            version = "Por definir",
+            description = "Sistema de configuración y construcción.",
+            status = EngineStatus.NOT_INSTALLED
+        ),
+        EngineDefinition(
+            id = "qemu",
+            name = "QEMU",
+            version = "Por definir",
+            description = "Emulación de arquitecturas y entornos.",
+            status = EngineStatus.NOT_INSTALLED
+        )
+    )
 
+    fun runStorageSelfTest(context: Context): StorageReport {
+        val root = engineRoot(context)
         val probe = File(root, PROBE_FILE)
         val payload = "PORTER_STUDIO_LOCAL_STORAGE_V1\nARM64_STORAGE_CHECK\n"
             .toByteArray(Charsets.UTF_8)
@@ -51,12 +93,15 @@ internal object LocalEngineManager {
                 throw IllegalStateException("La verificación de integridad SHA-256 no coincidió.")
             }
 
-            val directories = root.listFiles()
-                ?.count { it.isDirectory && !it.name.startsWith(".") } ?: 0
+            val installedDirectories = root.listFiles()
+                ?.count { file ->
+                    file.isDirectory && !file.name.startsWith(".") &&
+                        File(file, "installed.json").isFile
+                } ?: 0
 
             return StorageReport(
                 rootPath = root.absolutePath,
-                engineDirectories = directories,
+                installedEngineDirectories = installedDirectories,
                 freeBytes = root.usableSpace,
                 probeHash = readHash
             )
@@ -65,6 +110,61 @@ internal object LocalEngineManager {
                 // A leftover probe is harmless; no engine data is touched.
             }
         }
+    }
+
+    fun prepareCatalog(context: Context): List<EngineDefinition> {
+        val root = engineRoot(context)
+        val catalog = JSONArray()
+
+        plannedEngines.forEach { engine ->
+            catalog.put(
+                JSONObject().apply {
+                    put("id", engine.id)
+                    put("name", engine.name)
+                    put("version", engine.version)
+                    put("description", engine.description)
+                    put("status", EngineStatus.NOT_INSTALLED.name)
+                }
+            )
+        }
+
+        val target = File(root, CATALOG_FILE)
+        val temporary = File(root, "$CATALOG_FILE.tmp")
+        temporary.writeText(
+            JSONObject().put("schemaVersion", 1).put("engines", catalog).toString(2),
+            Charsets.UTF_8
+        )
+
+        val verified = JSONObject(temporary.readText(Charsets.UTF_8))
+            .optJSONArray("engines")
+            ?: throw IllegalStateException("El catálogo generado no es válido.")
+
+        if (verified.length() != plannedEngines.size) {
+            temporary.delete()
+            throw IllegalStateException("La cantidad de motores del catálogo no coincide.")
+        }
+
+        if (target.exists() && !target.delete()) {
+            temporary.delete()
+            throw IllegalStateException("No se pudo reemplazar el catálogo anterior.")
+        }
+        if (!temporary.renameTo(target)) {
+            temporary.delete()
+            throw IllegalStateException("No se pudo guardar el catálogo de forma segura.")
+        }
+
+        return plannedEngines
+    }
+
+    private fun engineRoot(context: Context): File {
+        val root = File(context.filesDir, ROOT_DIRECTORY)
+        if (!root.exists() && !root.mkdirs()) {
+            throw IllegalStateException("No se pudo crear el directorio privado de motores.")
+        }
+        if (!root.isDirectory) {
+            throw IllegalStateException("La ruta de motores existe, pero no es un directorio.")
+        }
+        return root
     }
 
     private fun sha256(bytes: ByteArray): String {
@@ -82,7 +182,7 @@ internal object LocalEngineManagerDialog {
         }
 
         val explanation = TextView(context).apply {
-            text = "ADMINISTRADOR DE MOTORES LOCALES\n\nEste espacio privado pertenece a Porter Studio. Aquí se guardarán las herramientas y sus versiones, sin depender de Termux ni de Ubuntu.\n\nEstado actual: base de almacenamiento en preparación. Todavía no hay motores instalados."
+            text = "ADMINISTRADOR DE MOTORES LOCALES\n\nEste espacio privado pertenece a Porter Studio. El catálogo organiza las herramientas y sus versiones. Preparar el catálogo NO descarga ni instala motores."
             textSize = 14f
             setTextColor(0xFFE8EEF2.toInt())
             setPadding(0, 0, 0, dp(context, 14))
@@ -90,7 +190,7 @@ internal object LocalEngineManagerDialog {
         column.addView(explanation)
 
         val result = TextView(context).apply {
-            text = "La prueba comprobará si Porter Studio puede crear su carpeta privada, escribir un archivo temporal, leerlo y verificar su SHA-256."
+            text = "Almacenamiento privado verificado. Todavía no hay motores instalados."
             textSize = 13f
             setTextColor(0xFFB7C7D3.toInt())
             setPadding(0, 0, 0, dp(context, 12))
@@ -98,36 +198,70 @@ internal object LocalEngineManagerDialog {
         }
         column.addView(result)
 
-        val testButton = Button(context).apply {
-            text = "PROBAR ALMACENAMIENTO LOCAL"
+        val catalogButton = Button(context).apply {
+            text = "PREPARAR CATÁLOGO LOCAL"
             setOnClickListener {
                 isEnabled = false
-                text = "COMPROBANDO…"
-                result.text = "Ejecutando prueba de almacenamiento privado…"
-                thread(name = "porter-storage-test") {
+                text = "PREPARANDO…"
+                thread(name = "porter-engine-catalog") {
                     val message = try {
-                        val report = LocalEngineManager.runStorageSelfTest(context)
-                        "ALMACENAMIENTO LOCAL CONFIRMADO\n\n" +
-                            "Directorio privado:\n${report.rootPath}\n\n" +
-                            "Prueba de escritura y lectura: CORRECTA\n" +
-                            "Integridad SHA-256: CORRECTA\n" +
-                            "SHA-256: ${report.probeHash}\n\n" +
-                            "Carpetas de motores detectadas: ${report.engineDirectories}\n" +
-                            "Espacio disponible aproximado: ${formatBytes(report.freeBytes)}\n\n" +
-                            "No se instaló ni descargó ningún motor."
+                        val engines = LocalEngineManager.prepareCatalog(context)
+                        buildString {
+                            append("CATÁLOGO LOCAL PREPARADO\n\n")
+                            append("Guardado en:\n")
+                            append(context.filesDir.absolutePath)
+                            append("/engines/catalog.json\n\n")
+                            engines.forEach { engine ->
+                                append("• ${engine.name} ${engine.version}\n")
+                                append("  Estado: NO INSTALADO\n")
+                                append("  ${engine.description}\n\n")
+                            }
+                            append("No se descargó ni instaló ningún motor.")
+                        }
                     } catch (error: Exception) {
-                        "PRUEBA DE ALMACENAMIENTO FALLIDA\n\n" +
+                        "NO SE PUDO PREPARAR EL CATÁLOGO\n\n" +
                             "${error.javaClass.simpleName}: ${error.message ?: "Sin detalle"}"
                     }
                     (context as? android.app.Activity)?.runOnUiThread {
                         result.text = message
                         isEnabled = true
-                        text = "VOLVER A PROBAR"
+                        text = "ACTUALIZAR CATÁLOGO"
                     }
                 }
             }
         }
-        column.addView(testButton, LinearLayout.LayoutParams(-1, dp(context, 52)))
+        column.addView(catalogButton, LinearLayout.LayoutParams(-1, dp(context, 52)))
+
+        val testButton = Button(context).apply {
+            text = "VOLVER A PROBAR ALMACENAMIENTO"
+            setOnClickListener {
+                isEnabled = false
+                text = "COMPROBANDO…"
+                thread(name = "porter-storage-test") {
+                    val message = try {
+                        val report = LocalEngineManager.runStorageSelfTest(context)
+                        "ALMACENAMIENTO LOCAL CONFIRMADO\n\n" +
+                            "Directorio privado:\n${report.rootPath}\n\n" +
+                            "Escritura y lectura: CORRECTAS\n" +
+                            "Integridad SHA-256: CORRECTA\n" +
+                            "SHA-256: ${report.probeHash}\n\n" +
+                            "Motores instalados: ${report.installedEngineDirectories}\n" +
+                            "Espacio disponible: ${formatBytes(report.freeBytes)}"
+                    } catch (error: Exception) {
+                        "PRUEBA FALLIDA\n\n" +
+                            "${error.javaClass.simpleName}: ${error.message ?: "Sin detalle"}"
+                    }
+                    (context as? android.app.Activity)?.runOnUiThread {
+                        result.text = message
+                        isEnabled = true
+                        text = "VOLVER A PROBAR ALMACENAMIENTO"
+                    }
+                }
+            }
+        }
+        column.addView(testButton, LinearLayout.LayoutParams(-1, dp(context, 52)).apply {
+            topMargin = dp(context, 8)
+        })
 
         val scroll = ScrollView(context).apply { addView(column) }
         AlertDialog.Builder(context)
