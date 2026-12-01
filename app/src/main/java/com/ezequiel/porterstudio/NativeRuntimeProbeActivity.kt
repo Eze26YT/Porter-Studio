@@ -145,12 +145,12 @@ class NativeRuntimeProbeActivity : Activity() {
             val executable = File(nativeDir, "libporter_proot.so")
             val loader = File(nativeDir, "libporter_proot_loader.so")
             if (!executable.isFile || !loader.isFile) {
-                return "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nNo se encontraron PRoot o su loader."
+                return "PORTER_PROOT_COMMAND_INCONCLUSIVE\nNo se encontraron PRoot o su loader."
             }
             val rootfs = File(filesDir, "proot-lab-rootfs")
             val systemBin = File(rootfs, "system/bin")
             if (!systemBin.mkdirs() && !systemBin.isDirectory) {
-                return "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nNo se pudo preparar el rootfs de laboratorio."
+                return "PORTER_PROOT_COMMAND_INCONCLUSIVE\nNo se pudo preparar el rootfs de laboratorio."
             }
             nativeProbeProotCommand(
                 executable.absolutePath,
@@ -158,7 +158,7 @@ class NativeRuntimeProbeActivity : Activity() {
                 rootfs.absolutePath
             )
         } catch (e: Exception) {
-            "PORTER_PROOT_COMMAND_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+            "PORTER_PROOT_COMMAND_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
 
