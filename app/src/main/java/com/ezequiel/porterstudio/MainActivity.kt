@@ -182,11 +182,18 @@ class MainActivity : Activity() {
 
     private fun showLinuxEnvironmentStatus() {
         val status = LinuxRootfsLayout.prepare(filesDir)
+        val marker = java.io.File(filesDir, "porter-linux/rootfs-installed.txt")
+        val osRelease = java.io.File(status.rootDirectory, "etc/os-release")
+        val installed = marker.isFile && osRelease.isFile
+        val details = if (installed) {
+            "Estado: DEBIAN ARM64 INSTALADO Y ESTRUCTURA PRESENTE.\n\n" + marker.readText()
+        } else {
+            "Estado: Debian todavía no está instalado. La carpeta privada está preparada; abre INSTALAR ENTORNO DEBIAN ARM64 para continuar."
+        }
         AlertDialog.Builder(this)
-            .setTitle("ENTORNO LINUX · PREPARACIÓN")
+            .setTitle("ENTORNO LINUX · ESTADO")
             .setMessage(status.summary + "\n\nUbicación privada:\n" +
-                status.rootDirectory.absolutePath + "\n\n" +
-                "Estado: rootfs todavía no instalado. Esta etapa solamente prepara directorios seguros; no descarga ni afirma tener Debian instalado.")
+                status.rootDirectory.absolutePath + "\n\n" + details)
             .setPositiveButton("OK", null)
             .show()
     }
