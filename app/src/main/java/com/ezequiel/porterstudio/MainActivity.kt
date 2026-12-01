@@ -108,6 +108,8 @@ class MainActivity : Activity() {
         content.addView(nativeProbeButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val linuxButton = Button(this).apply { text = "ENTORNO LINUX PRIVADO"; setOnClickListener { showLinuxEnvironmentStatus() } }
         content.addView(linuxButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val debianButton = Button(this).apply { text = "INSTALAR ENTORNO DEBIAN ARM64"; setOnClickListener { startActivity(Intent(this@MainActivity, DebianRootfsDownloadActivity::class.java)) } }
+        content.addView(debianButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val localEnginesButton = Button(this).apply {
