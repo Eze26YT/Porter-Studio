@@ -48,6 +48,7 @@ set_target_properties(porter_proot_dynamic_guest_probe PROPERTIES
 )
 target_compile_options(porter_proot_dynamic_guest_probe PRIVATE -Wall -Wextra -Werror -fPIE)
 target_link_options(porter_proot_dynamic_guest_probe PRIVATE -pie)
+target_link_libraries(porter_proot_dynamic_guest_probe PRIVATE m)
 add_custom_command(TARGET porter_proot_dynamic_guest_probe POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:porter_proot_dynamic_guest_probe>" "${PORTER_PROBE_ABI_DIR}/libporter_proot_dynamic_guest_probe.so"
     COMMENT "Packaging dynamically linked ARM64 PRoot guest probe"
