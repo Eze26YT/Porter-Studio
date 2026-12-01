@@ -51,6 +51,11 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build PRoot ARM64 for Android/Bionic
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ANDROID_NDK_HOME="$SDK_ROOT/ndk/27.2.12479018" bash scripts/build-proot-android.sh
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
