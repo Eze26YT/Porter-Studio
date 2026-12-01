@@ -201,21 +201,21 @@ class NativeRuntimeProbeActivity : Activity() {
             val loader = File(nativeDir, "libporter_proot_loader.so")
             val guestPayload = File(nativeDir, "libporter_proot_dynamic_guest_probe.so")
             if (!executable.isFile || !loader.isFile || !guestPayload.isFile) {
-                return "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\\nNo se encontró PRoot o el ELF dinámico invitado empaquetado."
+                return "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\nNo se encontró PRoot o el ELF dinámico invitado empaquetado."
             }
             val rootfs = File(filesDir, "proot-lab-rootfs")
             val binDir = File(rootfs, "bin")
             val tempDir = File(filesDir, "proot-tmp")
             if (!binDir.mkdirs() && !binDir.isDirectory) {
-                return "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\\nNo se pudo preparar /bin en el rootfs."
+                return "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\nNo se pudo preparar /bin en el rootfs."
             }
             if (!tempDir.mkdirs() && !tempDir.isDirectory) {
-                return "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\\nNo se pudo preparar el directorio temporal."
+                return "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\nNo se pudo preparar el directorio temporal."
             }
             val guest = File(binDir, "porter-dynamic-guest-probe")
             guestPayload.copyTo(guest, overwrite = true)
             if (!guest.setExecutable(true, true)) {
-                return "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\\nNo se pudo marcar el ELF dinámico como ejecutable."
+                return "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\nNo se pudo marcar el ELF dinámico como ejecutable."
             }
             val result = nativeProbeProotCommand(
                 executable.absolutePath,
@@ -228,12 +228,12 @@ class NativeRuntimeProbeActivity : Activity() {
             )
             if (result.contains("PORTER_PROOT_COMMAND_OK") &&
                 result.contains("PORTER_PROOT_DYNAMIC_ELF_OK")) {
-                "PRUEBA ELF DINÁMICO ANDROID DENTRO DE PROOT: CORRECTA\\n$result"
+                "PRUEBA ELF DINÁMICO ANDROID DENTRO DE PROOT: CORRECTA\n$result"
             } else {
-                "PRUEBA ELF DINÁMICO ANDROID DENTRO DE PROOT: FALLÓ O NO CONCLUYENTE\\n$result"
+                "PRUEBA ELF DINÁMICO ANDROID DENTRO DE PROOT: FALLÓ O NO CONCLUYENTE\n$result"
             }
         } catch (e: Exception) {
-            "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+            "PORTER_PROOT_DYNAMIC_GUEST_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
 
