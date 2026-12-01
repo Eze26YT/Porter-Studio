@@ -12,6 +12,9 @@
 #include <signal.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/ioctl.h>
+#include <termios.h>
+#include <time.h>
 #include <stdlib.h>
 #include <stdint.h>
 
@@ -765,4 +768,181 @@ Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeRunCommand(
     return Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotCommand(
             env, thiz, executable_path, loader_path, rootfs_path, temp_path,
             command_path, command_arg, bind_system);
+}
+
+
+/* Persistent interactive PRoot session backed by a real Android PTY. */
+static int porter_session_master = -1;
+static pid_t porter_session_pid = -1;
+
+JNIEXPORT jint JNICALL
+Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeStartSession(
+        JNIEnv *env, jobject thiz, jstring executable_path, jstring loader_path,
+        jstring rootfs_path, jstring temp_path) {
+    (void) thiz;
+    if (porter_session_master >= 0 || porter_session_pid > 0) return -1;
+
+    const char *executable = (*env)->GetStringUTFChars(env, executable_path, NULL);
+    const char *loader = (*env)->GetStringUTFChars(env, loader_path, NULL);
+    const char *rootfs = (*env)->GetStringUTFChars(env, rootfs_path, NULL);
+    const char *temp = (*env)->GetStringUTFChars(env, temp_path, NULL);
+    if (!executable || !loader || !rootfs || !temp) {
+        if (executable) (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        if (loader) (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        if (rootfs) (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
+        if (temp) (*env)->ReleaseStringUTFChars(env, temp_path, temp);
+        return -2;
+    }
+
+    int master = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
+    if (master < 0 || grantpt(master) != 0 || unlockpt(master) != 0) {
+        if (master >= 0) close(master);
+        (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
+        (*env)->ReleaseStringUTFChars(env, temp_path, temp);
+        return -3;
+    }
+    char *slave_name = ptsname(master);
+    if (!slave_name) {
+        close(master);
+        (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
+        (*env)->ReleaseStringUTFChars(env, temp_path, temp);
+        return -4;
+    }
+
+    size_t loader_size = strlen(loader) + sizeof("PROOT_LOADER=");
+    size_t temp_size = strlen(temp) + sizeof("PROOT_TMP_DIR=");
+    char *loader_env = malloc(loader_size);
+    char *temp_env = malloc(temp_size);
+    if (!loader_env || !temp_env) {
+        free(loader_env); free(temp_env); close(master);
+        (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
+        (*env)->ReleaseStringUTFChars(env, temp_path, temp);
+        return -5;
+    }
+    snprintf(loader_env, loader_size, "PROOT_LOADER=%s", loader);
+    snprintf(temp_env, temp_size, "PROOT_TMP_DIR=%s", temp);
+
+    pid_t child = fork();
+    if (child == 0) {
+        (void) setsid();
+        close(master);
+        int slave = open(slave_name, O_RDWR);
+        if (slave < 0) _exit(126);
+        (void) ioctl(slave, TIOCSCTTY, 0);
+        (void) dup2(slave, STDIN_FILENO);
+        (void) dup2(slave, STDOUT_FILENO);
+        (void) dup2(slave, STDERR_FILENO);
+        if (slave > STDERR_FILENO) close(slave);
+
+        char *argv[24];
+        int ai = 0;
+        argv[ai++] = (char *) "porter-proot";
+        argv[ai++] = (char *) "-r";
+        argv[ai++] = (char *) rootfs;
+        argv[ai++] = (char *) "-b";
+        argv[ai++] = (char *) "/system:/system";
+        argv[ai++] = (char *) "-b";
+        argv[ai++] = (char *) "/apex:/apex";
+        argv[ai++] = (char *) "-b";
+        argv[ai++] = (char *) "/dev:/dev";
+        argv[ai++] = (char *) "-b";
+        argv[ai++] = (char *) "/proc:/proc";
+        argv[ai++] = (char *) "-w";
+        argv[ai++] = (char *) "/root";
+        argv[ai++] = (char *) "/bin/sh";
+        argv[ai++] = (char *) "-i";
+        argv[ai] = NULL;
+
+        char *const child_env[] = {
+            loader_env, temp_env,
+            (char *) "HOME=/root", (char *) "USER=root",
+            (char *) "LOGNAME=root",
+            (char *) "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            (char *) "TERM=xterm-256color", (char *) "LANG=C.UTF-8", NULL
+        };
+        execve(executable, argv, child_env);
+        _exit(127);
+    }
+
+    int saved = errno;
+    free(loader_env); free(temp_env);
+    (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+    (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+    (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
+    (*env)->ReleaseStringUTFChars(env, temp_path, temp);
+
+    if (child < 0) {
+        close(master);
+        errno = saved;
+        return -6;
+    }
+    porter_session_master = master;
+    porter_session_pid = child;
+    (void) fcntl(master, F_SETFL, fcntl(master, F_GETFL, 0) | O_NONBLOCK);
+    return master;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeReadSession(
+        JNIEnv *env, jobject thiz, jint fd, jint timeout_ms) {
+    (void) thiz;
+    if (fd < 0 || fd != porter_session_master) return (*env)->NewStringUTF(env, "");
+    struct pollfd item = { .fd = fd, .events = POLLIN | POLLHUP, .revents = 0 };
+    int ready;
+    do { ready = poll(&item, 1, timeout_ms < 0 ? 0 : timeout_ms); }
+    while (ready < 0 && errno == EINTR);
+    if (ready <= 0) return (*env)->NewStringUTF(env, "");
+    char buffer[4096];
+    ssize_t count = read(fd, buffer, sizeof(buffer) - 1);
+    if (count <= 0) return (*env)->NewStringUTF(env, "");
+    buffer[count] = '\0';
+    return (*env)->NewStringUTF(env, buffer);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeWriteSession(
+        JNIEnv *env, jobject thiz, jint fd, jstring text) {
+    (void) thiz;
+    if (fd < 0 || fd != porter_session_master) return -1;
+    const char *value = (*env)->GetStringUTFChars(env, text, NULL);
+    if (!value) return -2;
+    size_t length = strlen(value), offset = 0;
+    while (offset < length) {
+        ssize_t count = write(fd, value + offset, length - offset);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) {
+            (*env)->ReleaseStringUTFChars(env, text, value);
+            return -3;
+        }
+        offset += (size_t) count;
+    }
+    (*env)->ReleaseStringUTFChars(env, text, value);
+    return (jint) offset;
+}
+
+JNIEXPORT void JNICALL
+Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeCloseSession(
+        JNIEnv *env, jobject thiz, jint fd) {
+    (void) env; (void) thiz;
+    if (fd < 0 || fd != porter_session_master) return;
+    close(porter_session_master);
+    porter_session_master = -1;
+    if (porter_session_pid > 0) {
+        (void) kill(-porter_session_pid, SIGHUP);
+        (void) kill(porter_session_pid, SIGTERM);
+        int status = 0;
+        pid_t waited = waitpid(porter_session_pid, &status, WNOHANG);
+        if (waited == 0) {
+            (void) kill(-porter_session_pid, SIGKILL);
+            (void) kill(porter_session_pid, SIGKILL);
+            while (waitpid(porter_session_pid, &status, 0) < 0 && errno == EINTR) {}
+        }
+        porter_session_pid = -1;
+    }
 }
