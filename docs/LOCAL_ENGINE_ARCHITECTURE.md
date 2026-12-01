@@ -35,16 +35,20 @@ Crear un gestor de motores con directorios privados versionados, manifiesto, has
 
 Antes de instalar una distribución o Ghidra, ejecutar desde la propia app una prueba acotada de `fork()` y `ptrace(PTRACE_ATTACH/PTRACE_DETACH)` sobre un proceso hijo creado por Porter Studio. Registrar si Android permite la operación y limpiar siempre el proceso de prueba.
 
-Una prueba PTRACE positiva es solo un prerrequisito parcial: no demuestra que PRoot, sus interceptores, glibc, señales, namespaces ni un rootfs completo funcionen. Si PTRACE está bloqueado, no descargar ni instalar un rootfs para intentar forzarlo; evaluar una alternativa Android/Bionic.
+Una prueba PTRACE positiva es solo un prerrequisito parcial: no demuestra que PRoot, sus interceptores, glibc, señales, namespaces ni un rootfs completo funcionen. La siguiente comprobación ejecuta `/system/bin/toybox true` mediante `fork()` + `execve()` y recupera el código de salida. Esto valida un proceso hijo del sistema Android, pero no la ejecución desde el almacenamiento privado ni de ELF Linux/glibc. Si PTRACE o fork/exec están bloqueados, no descargar ni instalar un rootfs para intentar forzarlo; evaluar una alternativa Android/Bionic.
 
 PRoot solo será aceptado si supera pruebas reales de compatibilidad con el sandbox Android, procesos, señales, almacenamiento y rendimiento. Evaluar también qué componentes deben compilarse específicamente para Android/Bionic.
 
 
-### Etapa 3 — Ghidra local
+### Etapa 3 — validar PRoot sin rootfs completo
+
+Compilar o adaptar una versión de PRoot para Android/Bionic y probarla primero con un entorno mínimo y descartable. Comprobar ejecución del propio PRoot, interceptores ptrace, llamadas al sistema, señales, rutas, permisos y acceso al almacenamiento privado. No descargar una distribución completa hasta que una prueba mínima funcione en el dispositivo. Si no puede ejecutarse desde el sandbox, investigar una implementación Android/Bionic alternativa sin prometer compatibilidad glibc.
+
+### Etapa 4 — Ghidra local
 
 Reutilizar Ghidra 12.2, scripts y exportador ya probados en Ubuntu como referencia funcional. Antes de prometer integración, demostrar que su runtime Java y los binarios nativos del decompilador pueden ejecutarse en la arquitectura elegida. Si se requiere adaptar o recompilar componentes, documentarlo.
 
-### Etapa 4 — herramientas y pipeline
+### Etapa 5 — herramientas y pipeline
 
 Añadir tool adapters para LLVM/Clang, CMake/Ninja, QEMU y otros motores, uno por uno. El catálogo distinguirá claramente entre disponible, instalado, validado y ejecutable.
 
