@@ -1,17 +1,30 @@
+#include <jni.h>
 #include <stdio.h>
-#include <stdlib.h>
+#include <string.h>
 #include <sys/utsname.h>
+#include <errno.h>
 
-int main(void) {
+JNIEXPORT jstring JNICALL
+Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbe(
+        JNIEnv *env, jobject thiz) {
+    (void) thiz;
+
     struct utsname info;
+    char output[512];
+
     if (uname(&info) != 0) {
-        perror("uname");
-        return 2;
+        snprintf(output, sizeof(output),
+                 "PORTER_NATIVE_PROBE_ERROR\\nuname failed: %s", strerror(errno));
+        return (*env)->NewStringUTF(env, output);
     }
 
-    printf("PORTER_NATIVE_PROBE_OK\\n");
-    printf("system=%s\\n", info.sysname);
-    printf("release=%s\\n", info.release);
-    printf("machine=%s\\n", info.machine);
-    return 0;
+    snprintf(output, sizeof(output),
+             "PORTER_NATIVE_PROBE_OK\\n"
+             "system=%s\\n"
+             "release=%s\\n"
+             "machine=%s\\n"
+             "execution=JNI shared library",
+             info.sysname, info.release, info.machine);
+
+    return (*env)->NewStringUTF(env, output);
 }
