@@ -78,7 +78,7 @@ class DebianTerminalActivity : Activity() {
             setHintTextColor(0xFF9FB0BD.toInt())
             setHint("Escribe un comando, por ejemplo: uname -m")
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_SEND
             setPadding(dp(10), dp(8), dp(10), dp(8))
             setBackgroundColor(0xFF1B2935.toInt())
