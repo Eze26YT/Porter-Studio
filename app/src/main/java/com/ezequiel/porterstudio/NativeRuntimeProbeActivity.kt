@@ -13,7 +13,7 @@ class NativeRuntimeProbeActivity : Activity() {
     private external fun nativeProbeExec(): String
     private external fun nativeProbePrivateExec(executablePath: String): String
     private external fun nativeProbeProot(executablePath: String, loaderPath: String): String
-    private external fun nativeProbeProotCommand(executablePath: String, loaderPath: String, rootfsPath: String): String
+    private external fun nativeProbeProotCommand(executablePath: String, loaderPath: String, rootfsPath: String, tempPath: String): String
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -160,13 +160,18 @@ class NativeRuntimeProbeActivity : Activity() {
             }
             val rootfs = File(filesDir, "proot-lab-rootfs")
             val systemBin = File(rootfs, "system/bin")
+            val tempDir = File(filesDir, "proot-tmp")
             if (!systemBin.mkdirs() && !systemBin.isDirectory) {
                 return "PORTER_PROOT_COMMAND_INCONCLUSIVE\nNo se pudo preparar el rootfs de laboratorio."
+            }
+            if (!tempDir.mkdirs() && !tempDir.isDirectory) {
+                return "PORTER_PROOT_COMMAND_INCONCLUSIVE\nNo se pudo preparar el directorio temporal privado."
             }
             nativeProbeProotCommand(
                 executable.absolutePath,
                 loader.absolutePath,
-                rootfs.absolutePath
+                rootfs.absolutePath,
+                tempDir.absolutePath
             )
         } catch (e: Exception) {
             "PORTER_PROOT_COMMAND_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
