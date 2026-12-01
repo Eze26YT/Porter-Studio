@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <fcntl.h>
+#include <stdlib.h>
 
 JNIEXPORT jstring JNICALL
 Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbe(
@@ -325,13 +326,21 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProot(
     }
     snprintf(loader_env, loader_env_size, "PROOT_LOADER=%s", loader);
 
-    if (pipe(stdout_pipe) != 0 || pipe(error_pipe) != 0) {
+    if (pipe(stdout_pipe) != 0) {
         int saved = errno;
-        if (stdout_pipe[0] >= 0) { close(stdout_pipe[0]); close(stdout_pipe[1]); }
         free(loader_env);
         (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         (*env)->ReleaseStringUTFChars(env, loader_path, loader);
-        snprintf(output, sizeof(output), "PORTER_PROOT_INCONCLUSIVE\\npipe failed: %s", strerror(saved));
+        snprintf(output, sizeof(output), "PORTER_PROOT_INCONCLUSIVE\\nstdout pipe failed: %s", strerror(saved));
+        return (*env)->NewStringUTF(env, output);
+    }
+    if (pipe(error_pipe) != 0) {
+        int saved = errno;
+        close(stdout_pipe[0]); close(stdout_pipe[1]);
+        free(loader_env);
+        (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        snprintf(output, sizeof(output), "PORTER_PROOT_INCONCLUSIVE\\nerror pipe failed: %s", strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
     if (fcntl(error_pipe[1], F_SETFD, FD_CLOEXEC) == -1) {
