@@ -100,7 +100,8 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall3(35, -100, (long)dir, 0x200);
         emit(fail_getdents, length(fail_getdents)); finish(8);
     }
-    char entries[512];\n    int found = 0;
+    char entries[512];
+    int found = 0;
     long bytes = syscall3(61, dirfd, (long)entries, sizeof(entries));
     if (bytes <= 0) {
         (void)syscall1(57, dirfd);
