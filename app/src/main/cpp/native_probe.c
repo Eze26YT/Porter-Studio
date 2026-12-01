@@ -653,7 +653,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtraceAdvan
     }
 
     {
-        long syscall_number = 0;
+        int syscall_number = 0;
         struct iovec syscall_iov = { .iov_base = &syscall_number, .iov_len = sizeof(syscall_number) };
         if (ptrace(PTRACE_GETREGSET, child, (void *) (uintptr_t) NT_ARM_SYSTEM_CALL, &syscall_iov) != 0) {
             saved = errno; stage = 7; goto failed;
