@@ -1,6 +1,9 @@
 package com.ezequiel.porterstudio
 
 import android.content.Context
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -378,15 +381,23 @@ internal object LocalEngineInstaller {
         file.delete()
     }
 
-    /** Android-compatible symbolic-link check without following the target. */
+    /**
+     * Detects an actual symbolic link using lstat, which inspects the directory
+     * entry itself instead of comparing canonical and absolute paths.
+     *
+     * Canonical paths can differ on Android for ordinary filesystem paths, so
+     * that comparison is not a valid symlink test.
+     */
     private object FilesCompat {
         fun isSymbolicLink(file: File): Boolean {
             return try {
-                val canonical = file.canonicalFile
-                val absolute = file.absoluteFile
-                canonical.path != absolute.path
-            } catch (_: Exception) {
-                true
+                val mode = Os.lstat(file.absolutePath).st_mode
+                (mode and OsConstants.S_IFMT) == OsConstants.S_IFLNK
+            } catch (error: ErrnoException) {
+                throw IllegalStateException(
+                    "No se pudo comprobar el tipo de archivo: ${file.name}",
+                    error
+                )
             }
         }
     }
