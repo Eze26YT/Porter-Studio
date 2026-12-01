@@ -76,7 +76,11 @@ class MainActivity : Activity() {
             setOnClickListener { openFilePicker() }
         }
         report = TextView(this).apply {
-            text = "LISTO PARA ANALIZAR\n\nSeleccioná un archivo de tu teléfono. PORTER STUDIO examinará su formato, arquitectura y posibles rutas de adaptación a Android.\n\nTodavía no convierte automáticamente programas: primero identifica qué necesita cada proyecto."
+            text = "LISTO PARA ANALIZAR
+
+Seleccioná un archivo de tu teléfono. PORTER STUDIO examinará su formato, arquitectura y posibles rutas de adaptación a Android.
+
+Todavía no convierte automáticamente programas: primero identifica qué necesita cada proyecto."
             textSize = 15f
             setTextColor(-1)
             setPadding(dp(18), dp(18), dp(18), dp(18))
@@ -106,7 +110,9 @@ class MainActivity : Activity() {
             }
         }
         content.addView(nativeProbeButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val linuxButton = Button(this).apply { text = "ENTORNO LINUX PRIVADO"; setOnClickListener { showLinuxEnvironmentStatus() } }\n        content.addView(linuxButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })\n        val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
+        val linuxButton = Button(this).apply { text = "ENTORNO LINUX PRIVADO"; setOnClickListener { showLinuxEnvironmentStatus() } }
+        content.addView(linuxButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val localEnginesButton = Button(this).apply {
             text = "ADMINISTRADOR DE MOTORES LOCALES"
@@ -161,7 +167,21 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun showLinuxEnvironmentStatus() {\n        val status = LinuxRootfsLayout.prepare(filesDir)\n        AlertDialog.Builder(this)\n            .setTitle("ENTORNO LINUX · PREPARACIÓN")\n            .setMessage(status.summary + "\\n\\nUbicación privada:\\n" + status.rootDirectory.absolutePath + "\\n\\nEstado: rootfs todavía no instalado. Esta etapa solamente prepara directorios seguros; no descarga ni afirma tener Debian instalado.")\n            .setPositiveButton("OK", null)\n            .show()\n    }\n\n    private fun selectArchive() {
+    private fun showLinuxEnvironmentStatus() {
+        val status = LinuxRootfsLayout.prepare(filesDir)
+        AlertDialog.Builder(this)
+            .setTitle("ENTORNO LINUX · PREPARACIÓN")
+            .setMessage(status.summary + "\
+\
+Ubicación privada:\
+" + status.rootDirectory.absolutePath + "\
+\
+Estado: rootfs todavía no instalado. Esta etapa solamente prepara directorios seguros; no descarga ni afirma tener Debian instalado.")
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun selectArchive() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -172,7 +192,9 @@ class MainActivity : Activity() {
 
     private fun openCompatibilityTools() {
         CompatibilityManagerDialog.show(this)
-        report.text = "CENTRO DE COMPATIBILIDAD\n\nLos motores se gestionan desde Porter Studio. No se abren páginas ni aplicaciones externas. La integración local se está construyendo por etapas."
+        report.text = "CENTRO DE COMPATIBILIDAD
+
+Los motores se gestionan desde Porter Studio. No se abren páginas ni aplicaciones externas. La integración local se está construyendo por etapas."
     }
 
     private fun openQemuPicker() {
@@ -212,7 +234,10 @@ class MainActivity : Activity() {
             if (tree != null && source != null) {
                 try { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) { }
                 extractButton.isEnabled = false
-                report.text = "EXTRAYENDO ARCHIVO…\\n\\nFormato: $archiveName\\nLa extracción se ejecuta en segundo plano. No cierres Porter Studio."
+                report.text = "EXTRAYENDO ARCHIVO…\
+\
+Formato: $archiveName\
+La extracción se ejecuta en segundo plano. No cierres Porter Studio."
                 Thread {
                     try {
                         val result = ArchiveExtractor.extract(source, archiveName, tree, contentResolver)
@@ -222,7 +247,11 @@ class MainActivity : Activity() {
                             is java.io.FileNotFoundException, is SecurityException -> "Android no puede acceder al archivo seleccionado. Volvé a seleccionarlo desde el selector de archivos, preferentemente en Descargas, y concedé acceso."
                             else -> e.message ?: "Error desconocido durante la extracción."
                         }
-                        runOnUiThread { report.text = "EXTRACCIÓN FALLIDA\\n\\n$message\\n\\nArchivo: $archiveName"; extractButton.isEnabled = true }
+                        runOnUiThread { report.text = "EXTRACCIÓN FALLIDA\
+\
+$message\
+\
+Archivo: $archiveName"; extractButton.isEnabled = true }
                     }
                 }.start()
             }
@@ -233,9 +262,15 @@ class MainActivity : Activity() {
                     val name = queryName(uri)
                     val details = ElfInspector.inspect(uri, contentResolver)
                     QemuManagerDialog.show(this, uri, name, details)
-                    report.text = "QEMU · PERFIL PREPARADO\\n\\nArchivo: $name\\n\\nSe analizó el ELF para sugerir el motor de emulación. La ejecución local de QEMU todavía está pendiente de integración."
+                    report.text = "QEMU · PERFIL PREPARADO\
+\
+Archivo: $name\
+\
+Se analizó el ELF para sugerir el motor de emulación. La ejecución local de QEMU todavía está pendiente de integración."
                 } catch (e: Exception) {
-                    report.text = "QEMU · NO SE PUDO PREPARAR EL PERFIL\\n\\n" + (e.message ?: "Seleccioná un ELF Linux válido.")
+                    report.text = "QEMU · NO SE PUDO PREPARAR EL PERFIL\
+\
+" + (e.message ?: "Seleccioná un ELF Linux válido.")
                 }
             }
         } else if (requestCode == REQUEST_ELF && resultCode == RESULT_OK) {
@@ -260,9 +295,14 @@ class MainActivity : Activity() {
             val name = queryName(uri)
             val size = querySize(uri)
             val details = ElfInspector.inspect(uri, contentResolver)
-            report.text = "ARCHIVO: $name\\nTamaño: ${formatSize(size)}\\n\\n$details"
+            report.text = "ARCHIVO: $name\
+Tamaño: ${formatSize(size)}\
+\
+$details"
         } catch (e: Exception) {
-            report.text = "INSPECCIÓN ELF FALLIDA\\n\\n" + (e.message ?: "No se pudo leer el ejecutable.")
+            report.text = "INSPECCIÓN ELF FALLIDA\
+\
+" + (e.message ?: "No se pudo leer el ejecutable.")
         } finally { elfButton.isEnabled = true }
     }
 
@@ -292,12 +332,22 @@ class MainActivity : Activity() {
             portButton.isEnabled = true
             portButton.text = "PORTEAR"
             val isoDetails = if (result.format.startsWith("Imagen de disco ISO")) {
-                try { "\n\n" + IsoInspector.inspect(uri, contentResolver) }
-                catch (isoError: Exception) { "\n\nISO INSPECTOR\nNo se pudo examinar el contenido: " + (isoError.message ?: "error de lectura") }
+                try { "
+
+" + IsoInspector.inspect(uri, contentResolver) }
+                catch (isoError: Exception) { "
+
+ISO INSPECTOR
+No se pudo examinar el contenido: " + (isoError.message ?: "error de lectura") }
             } else ""
             val xexDetails = if (bytes.size >= 4 && String(bytes, 0, 4, Charsets.US_ASCII) == "XEX2") {
-                try { "\n\n" + XexInspector.inspect(uri, contentResolver) }
-                catch (xexError: Exception) { "\n\nXEX INSPECTOR\nNo se pudo examinar la cabecera: " + (xexError.message ?: "error de lectura") }
+                try { "
+
+" + XexInspector.inspect(uri, contentResolver) }
+                catch (xexError: Exception) { "
+
+XEX INSPECTOR
+No se pudo examinar la cabecera: " + (xexError.message ?: "error de lectura") }
             } else ""
             lastAnalysisReport = buildString {
                 appendLine("INFORME DE ANÁLISIS")
@@ -327,8 +377,12 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             lastPortingInput = null
             portButton.visibility = View.GONE
-            report.text = "NO SE PUDO ANALIZAR\n\n" + (e.message ?: "Error de lectura desconocido.") +
-                "\n\nProbá seleccionar el archivo desde el almacenamiento del dispositivo."
+            report.text = "NO SE PUDO ANALIZAR
+
+" + (e.message ?: "Error de lectura desconocido.") +
+                "
+
+Probá seleccionar el archivo desde el almacenamiento del dispositivo."
         } finally {
             chooseButton.isEnabled = true
         }
@@ -351,18 +405,31 @@ class MainActivity : Activity() {
         try {
             val plan = PortingOrchestrator.createPlan(input)
             val job = PortingOrchestrator.newJob(plan)
-            report.text = lastAnalysisReport + "\\n\\n" + plan.asReport() + "\\n\\nTu proyecto está listo para enviarse al servicio de porteo."
+            report.text = lastAnalysisReport + "\
+\
+" + plan.asReport() + "\
+\
+Tu proyecto está listo para enviarse al servicio de porteo."
             if (backendBaseUrl.isNotBlank() && backendToken.isNotBlank()) {
                 submitRemoteJob(input, plan)
             } else {
-                report.text = lastAnalysisReport + "\\n\\n" + plan.asReport() +
-                    "\\n\\nRUTA PREPARADA — SIN EJECUCIÓN" +
-                    "\\nEl análisis local y la planificación están disponibles." +
-                    "\\nLos motores de ejecución avanzada todavía no están integrados en esta instalación." +
-                    "\\nNo se envió tu archivo a ningún servidor ni se generó un APK."
+                report.text = lastAnalysisReport + "\
+\
+" + plan.asReport() +
+                    "\
+\
+RUTA PREPARADA — SIN EJECUCIÓN" +
+                    "\
+El análisis local y la planificación están disponibles." +
+                    "\
+Los motores de ejecución avanzada todavía no están integrados en esta instalación." +
+                    "\
+No se envió tu archivo a ningún servidor ni se generó un APK."
             }
         } catch (e: Exception) {
-            report.text = "NO SE PUDO PREPARAR LA RUTA\n\n" + (e.message ?: "Error desconocido.")
+            report.text = "NO SE PUDO PREPARAR LA RUTA
+
+" + (e.message ?: "Error desconocido.")
         } finally {
             portButton.isEnabled = true
             portButton.text = "PORTEAR"
@@ -376,15 +443,26 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Motores de Porter Studio")
             .setMessage(
-                "DISPONIBLES EN EL TELÉFONO\\n" +
-                "• Identificación de formatos y arquitecturas\\n" +
-                "• Inspección básica de ELF, ISO y XEX\\n" +
-                "• Extracción de archivos compatible\\n" +
-                "• Preparación de rutas de porteo\\n\\n" +
-                "EN INTEGRACIÓN\\n" +
-                "• Ghidra y análisis avanzado\\n" +
-                "• Motores de compatibilidad y emulación\\n" +
-                "• Adaptación, compilación y validación de APK\\n\\n" +
+                "DISPONIBLES EN EL TELÉFONO\
+" +
+                "• Identificación de formatos y arquitecturas\
+" +
+                "• Inspección básica de ELF, ISO y XEX\
+" +
+                "• Extracción de archivos compatible\
+" +
+                "• Preparación de rutas de porteo\
+\
+" +
+                "EN INTEGRACIÓN\
+" +
+                "• Ghidra y análisis avanzado\
+" +
+                "• Motores de compatibilidad y emulación\
+" +
+                "• Adaptación, compilación y validación de APK\
+\
+" +
                 "No necesitás introducir direcciones de servidor ni tokens. " +
                 "Porter Studio no afirmará que un archivo fue porteado hasta que exista una compilación real y validada."
             )
@@ -395,7 +473,10 @@ class MainActivity : Activity() {
     private fun submitRemoteJob(input: PortingInput, plan: PortingPlan) {
         portButton.isEnabled = false
         portButton.text = "ENVIANDO ARCHIVO…"
-        report.text = lastAnalysisReport + "\\n\\nPREPARANDO TU PROYECTO…\\nNo cierres Porter Studio."
+        report.text = lastAnalysisReport + "\
+\
+PREPARANDO TU PROYECTO…\
+No cierres Porter Studio."
         showPortingProgress("Preparando el archivo", 0, "Verificando el archivo y organizando el análisis.")
         Thread {
             try {
@@ -407,24 +488,43 @@ class MainActivity : Activity() {
                     stepIds = plan.steps.map { it.id }.filter { it in BackendPortClient.allowedSteps },
                     contentResolver = contentResolver,
                     onStatus = { status -> runOnUiThread {
-                        report.text = lastAnalysisReport + "\\n\\n${friendlyProgress(status)}"
+                        report.text = lastAnalysisReport + "\
+\
+${friendlyProgress(status)}"
                         updatePortingProgress(status)
                     } }
                 )
                 activeBackendJobId = result.jobId
                 runOnUiThread {
                     val finalPercent = if (result.state in setOf("COMPLETED", "NEEDS_INPUT")) 100 else 0
-                    updatePortingProgress("Estado: ${result.state}\\nProgreso confirmado: ${finalPercent}%\\n${result.message}")
+                    updatePortingProgress("Estado: ${result.state}\
+Progreso confirmado: ${finalPercent}%\
+${result.message}")
                     reverseEngineeringData = parseReverseEngineeringReport(result.report)
                     reverseEngineeringButton.visibility = if (reverseEngineeringData != null) View.VISIBLE else View.GONE
                     val reportSummary = result.report?.let { summarizeReverseEngineering(it) } ?: ""
-                    report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO\\n\\nID: ${result.jobId}\\nEstado: ${friendlyState(result.state)}\\n\\n${hideEngineInternals(result.message)}" +
-                        (reportSummary.takeIf { it.isNotBlank() }?.let { "\\n\\n${it}" } ?: "")
+                    report.text = lastAnalysisReport + "\
+\
+PROCESO DE PORTER STUDIO\
+\
+ID: ${result.jobId}\
+Estado: ${friendlyState(result.state)}\
+\
+${hideEngineInternals(result.message)}" +
+                        (reportSummary.takeIf { it.isNotBlank() }?.let { "\
+\
+${it}" } ?: "")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     showPortingProgress("No se pudo completar", 0, "El servicio no pudo procesar el archivo. Podés volver a intentarlo.")
-                    report.text = lastAnalysisReport + "\n\nNO SE PUDO INICIAR EL PROCESO\n\n${e.message ?: e.javaClass.simpleName}\n\nPodés configurar el backend o volver a intentar PORTEAR."
+                    report.text = lastAnalysisReport + "
+
+NO SE PUDO INICIAR EL PROCESO
+
+${e.message ?: e.javaClass.simpleName}
+
+Podés configurar el backend o volver a intentar PORTEAR."
                 }
             } finally {
                 runOnUiThread { portButton.isEnabled = true; portButton.text = "PORTEAR" }
@@ -484,7 +584,8 @@ class MainActivity : Activity() {
             .replace("Docker", "sistema aislado")
             .replace("runner", "motor de procesamiento")
             .lines()
-            .joinToString("\n") { line ->
+            .joinToString("
+") { line ->
                 val trimmed = line.trim()
                 val state = trimmed.substringAfter("Estado: ", "").trim()
                 if (state.isNotEmpty() && state != trimmed) line.replace(state, friendlyState(state)) else line
@@ -820,7 +921,8 @@ private object FileAnalyzer {
         if (ascii(0, "MSCF")) return archive("Archivo CAB de Windows", "Extraer y analizar sus componentes.")
         if (b.size > 132 && ascii(128, "DICM")) return unknown("Archivo con firma DICOM", "Identificar qué aplicación utiliza este formato.")
         if (ascii(0, "SQLite format 3")) return unknown("Base de datos SQLite", "Identificar qué aplicación utiliza esta base de datos.")
-        if (ascii(0, "dex\n")) return AnalysisResult("Bytecode Android DEX", "Bytecode Dalvik/ART", "Alta: firma DEX",
+        if (ascii(0, "dex
+")) return AnalysisResult("Bytecode Android DEX", "Bytecode Dalvik/ART", "Alta: firma DEX",
             "Se detectó bytecode usado por aplicaciones Android.",
             "Analizar el APK contenedor, manifiesto, permisos y bibliotecas nativas asociadas.",
             "Un DEX aislado no suele ser suficiente para instalar una aplicación.")
