@@ -137,6 +137,18 @@ class DebianTerminalActivity : Activity() {
                 runOnUiThread { appendOutput("ERROR: no se pudo preparar el directorio temporal.\n"); startButton.isEnabled = true }
                 return@Thread
             }
+            val dnsResult = try {
+                DebianDnsConfig.prepare(this, rootfs)
+            } catch (error: Exception) {
+                runOnUiThread {
+                    appendOutput("ERROR: no se pudo reparar DNS de Debian: ${error.message}\\n")
+                    startButton.isEnabled = true
+                }
+                return@Thread
+            }
+            runOnUiThread {
+                appendOutput("DNS de Debian preparado: ${dnsResult.nameservers.joinToString(", ")}\\n")
+            }
             val fd = try {
                 nativeStartSession(proot.absolutePath, loader.absolutePath, rootfs.absolutePath, temp.absolutePath)
             } catch (error: Exception) { -10 }
