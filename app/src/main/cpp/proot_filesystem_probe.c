@@ -12,7 +12,9 @@ static const char success[] =
     "getdents64=ok\nentry_detected=ok\n"
     "PORTER_PROOT_FILESYSTEM_ADVANCED_OK\n"
     "nested_dirs=ok\nrelative_paths=ok\nsymbolic_links=ok\n"
-    "missing_path_errno=ok\n";
+    "missing_path_errno=ok\n"
+    "PORTER_PROOT_FILESYSTEM_METADATA_OK\n"
+    "stat=ok\nsymlink_lstat=ok\nfaccessat_read_write=ok\n";
 static const char fail_dir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nmkdirat failed\n";
 static const char fail_open[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nopenat failed\n";
 static const char fail_write[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nwrite failed\n";
@@ -198,6 +200,35 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall3(35, dirfd, (long)"nested", 0x200);
         (void)syscall1(57, dirfd);
         emit(fail_symlink, length(fail_symlink)); finish(12);
+    }
+    // Metadata checks: stat follows the symlink; AT_SYMLINK_NOFOLLOW reports the link itself.
+    unsigned char target_stat[144];
+    unsigned char link_stat[144];
+    long target_stat_result = syscall4(79, dirfd, (long)"nested-link", (long)target_stat, 0);
+    long link_stat_result = syscall4(79, dirfd, (long)"nested-link", (long)link_stat, 0x100);
+    unsigned int target_mode = (unsigned int)target_stat[16] |
+        ((unsigned int)target_stat[17] << 8) |
+        ((unsigned int)target_stat[18] << 16) |
+        ((unsigned int)target_stat[19] << 24);
+    unsigned int link_mode = (unsigned int)link_stat[16] |
+        ((unsigned int)link_stat[17] << 8) |
+        ((unsigned int)link_stat[18] << 16) |
+        ((unsigned int)link_stat[19] << 24);
+    if (target_stat_result < 0 || link_stat_result < 0 ||
+        (target_mode & 0170000) != 0100000 || (link_mode & 0170000) != 0120000) {
+        (void)syscall3(35, dirfd, (long)"nested-link", 0);
+        (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
+        (void)syscall3(35, dirfd, (long)"nested", 0x200);
+        (void)syscall1(57, dirfd);
+        emit("PORTER_PROOT_FILESYSTEM_STAT_FAIL\\nstat/lstat type detection failed\\n", length("PORTER_PROOT_FILESYSTEM_STAT_FAIL\\nstat/lstat type detection failed\\n")); finish(14);
+    }
+    // faccessat verifies that the created target is readable and writable.
+    if (syscall4(48, dirfd, (long)"nested/relative.txt", 6, 0) < 0) {
+        (void)syscall3(35, dirfd, (long)"nested-link", 0);
+        (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
+        (void)syscall3(35, dirfd, (long)"nested", 0x200);
+        (void)syscall1(57, dirfd);
+        emit("PORTER_PROOT_FILESYSTEM_ACCESS_FAIL\\nfaccessat R_OK|W_OK failed\\n", length("PORTER_PROOT_FILESYSTEM_ACCESS_FAIL\\nfaccessat R_OK|W_OK failed\\n")); finish(15);
     }
     char link_target[64];
     long link_bytes = syscall4(78, dirfd, (long)"nested-link", (long)link_target, sizeof(link_target));
