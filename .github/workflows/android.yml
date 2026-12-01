@@ -37,7 +37,14 @@ jobs:
           echo "Using Android SDK: $SDK_ROOT"
           echo "Using sdkmanager: $SDKMANAGER"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          set +e
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          SDKMANAGER_STATUS=${PIPESTATUS[1]}
+          set -e
+          if [ "$SDKMANAGER_STATUS" -ne 0 ]; then
+            echo "sdkmanager license acceptance failed with exit code $SDKMANAGER_STATUS"
+            exit "$SDKMANAGER_STATUS"
+          fi
       - name: Install Android NDK and CMake
         shell: bash
         run: |
