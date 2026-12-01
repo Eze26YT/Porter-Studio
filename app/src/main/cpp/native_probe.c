@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdlib.h>
 #include <stdint.h>
 
@@ -233,6 +234,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePrivateExec
         return (*env)->NewStringUTF(env, output);
     }
     if (child == 0) {
+        (void) setpgid(0, 0); /* Keep the PRoot process tree in its own group for timeout cleanup. */
         close(stdout_pipe[0]);
         close(error_pipe[0]);
         if (dup2(stdout_pipe[1], STDOUT_FILENO) < 0 ||
@@ -273,7 +275,11 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePrivateExec
     while (waited < 0 && errno == EINTR);
     (*env)->ReleaseStringUTFChars(env, executable_path, path);
 
-    if (waited != child || error_bytes < 0) {
+    if (timed_out) {
+        snprintf(output, sizeof(output),
+                 "PORTER_PROOT_COMMAND_TIMEOUT\\ntimeout_seconds=30\\ndiagnostic_bytes_omitted=%zu\\n%s",
+                 dropped, captured);
+    } else if (waited != child || error_bytes < 0) {
         int saved = errno;
         snprintf(output, sizeof(output),
                  "PORTER_PRIVATE_EXEC_INCONCLUSIVE\nCould not collect process result: %s\n%s",
@@ -455,6 +461,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
     size_t dropped = 0;
     int stdout_pipe[2], error_pipe[2];
     int exec_error = 0, status = 0;
+    int timed_out = 0;
 
     const char *executable = (*env)->GetStringUTFChars(env, executable_path, NULL);
     const char *loader = (*env)->GetStringUTFChars(env, loader_path, NULL);
@@ -570,11 +577,27 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         _exit(127);
     }
 
+    (void) setpgid(child, child);
     close(stdout_pipe[1]);
     close(error_pipe[1]);
     char read_buffer[2048];
     ssize_t count;
-    while ((count = read(stdout_pipe[0], read_buffer, sizeof(read_buffer))) > 0) {
+    struct pollfd output_event = { .fd = stdout_pipe[0], .events = POLLIN | POLLHUP };
+    for (;;) {
+        int poll_result = poll(&output_event, 1, 30000);
+        if (poll_result == 0) {
+            timed_out = 1;
+            break;
+        }
+        if (poll_result < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        count = read(stdout_pipe[0], read_buffer, sizeof(read_buffer));
+        if (count <= 0) {
+            if (count < 0 && errno == EINTR) continue;
+            break;
+        }
         size_t incoming = (size_t) count;
         size_t capacity = sizeof(captured) - 1;
         if (incoming >= capacity) {
@@ -591,6 +614,11 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
             memcpy(captured + used, read_buffer, incoming);
             used += incoming;
         }
+    }
+    if (timed_out) {
+        /* Kill PRoot and any guest descendants that inherited the output pipe. */
+        (void) kill(-child, SIGKILL);
+        (void) kill(child, SIGKILL);
     }
     captured[used] = '\0';
     close(stdout_pipe[0]);
