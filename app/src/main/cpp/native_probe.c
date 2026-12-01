@@ -638,7 +638,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
 
     if (timed_out) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_TIMEOUT\\ntimeout_seconds=30\\ndiagnostic_bytes_omitted=%zu\\n%s",
+                 "PORTER_PROOT_COMMAND_TIMEOUT\ntimeout_seconds=30\ndiagnostic_bytes_omitted=%zu\n%s",
                  dropped, captured);
     } else if (waited != child || error_bytes < 0) {
         int saved = errno;
