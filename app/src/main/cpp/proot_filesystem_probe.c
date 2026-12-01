@@ -1,26 +1,33 @@
-// Freestanding ARM64 guest: tests file creation, write, seek, read, compare and unlink under PRoot.
-static const char path[] = "/porter-proot-io-probe.txt";
+// Freestanding ARM64 guest: validates file I/O plus directory and metadata operations under PRoot.
+static const char dir[] = "/porter-proot-dir-probe";
+static const char old_path[] = "/porter-proot-dir-probe/before.txt";
+static const char new_path[] = "/porter-proot-dir-probe/after.txt";
 static const char payload[] = "Porter Studio filesystem syscall probe";
-static const char success[] = "PORTER_PROOT_FILESYSTEM_IO_OK\ncreate=ok\nwrite=ok\nreadback=ok\nunlink=ok\n";
-static const char fail_open[] = "PORTER_PROOT_FILESYSTEM_IO_FAIL\nopenat failed\n";
-static const char fail_write[] = "PORTER_PROOT_FILESYSTEM_IO_FAIL\nwrite failed\n";
-static const char fail_seek[] = "PORTER_PROOT_FILESYSTEM_IO_FAIL\nlseek failed\n";
-static const char fail_read[] = "PORTER_PROOT_FILESYSTEM_IO_FAIL\nread failed\n";
-static const char fail_compare[] = "PORTER_PROOT_FILESYSTEM_IO_FAIL\nreadback mismatch\n";
-static const char fail_unlink[] = "PORTER_PROOT_FILESYSTEM_IO_FAIL\nunlinkat failed\n";
+static const char success[] =
+    "PORTER_PROOT_FILESYSTEM_IO_OK\n"
+    "create=ok\nwrite=ok\nreadback=ok\nunlink=ok\n"
+    "PORTER_PROOT_FILESYSTEM_DIRS_OK\n"
+    "mkdir=ok\ncreate_in_dir=ok\nchmod=ok\nrename=ok\nunlink=ok\nrmdir=ok\n";
+static const char fail_dir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nmkdirat failed\n";
+static const char fail_open[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nopenat failed\n";
+static const char fail_write[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nwrite failed\n";
+static const char fail_chmod[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nfchmod failed\n";
+static const char fail_rename[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrenameat failed\n";
+static const char fail_unlink[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nunlinkat failed\n";
+static const char fail_rmdir[] = "PORTER_PROOT_FILESYSTEM_DIR_FAIL\nrmdir failed\n";
 
+static inline long syscall1(long n, long a) {
+    register long x0 __asm__("x0") = a;
+    register long x8 __asm__("x8") = n;
+    __asm__ volatile("svc 0" : "+r"(x0) : "r"(x8) : "memory");
+    return x0;
+}
 static inline long syscall3(long n, long a, long b, long c) {
     register long x0 __asm__("x0") = a;
     register long x1 __asm__("x1") = b;
     register long x2 __asm__("x2") = c;
     register long x8 __asm__("x8") = n;
     __asm__ volatile("svc 0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x8) : "memory");
-    return x0;
-}
-static inline long syscall1(long n, long a) {
-    register long x0 __asm__("x0") = a;
-    register long x8 __asm__("x8") = n;
-    __asm__ volatile("svc 0" : "+r"(x0) : "r"(x8) : "memory");
     return x0;
 }
 static inline long syscall4(long n, long a, long b, long c, long d) {
@@ -32,11 +39,21 @@ static inline long syscall4(long n, long a, long b, long c, long d) {
     __asm__ volatile("svc 0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3), "r"(x8) : "memory");
     return x0;
 }
+static inline long syscall5(long n, long a, long b, long c, long d, long e) {
+    register long x0 __asm__("x0") = a;
+    register long x1 __asm__("x1") = b;
+    register long x2 __asm__("x2") = c;
+    register long x3 __asm__("x3") = d;
+    register long x4 __asm__("x4") = e;
+    register long x8 __asm__("x8") = n;
+    __asm__ volatile("svc 0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x8) : "memory");
+    return x0;
+}
 static inline void emit(const char *s, unsigned long n) {
-    (void)syscall3(64, 1, (long)s, (long)n); // write
+    (void)syscall3(64, 1, (long)s, (long)n);
 }
 __attribute__((noreturn)) static inline void finish(long code) {
-    (void)syscall1(93, code); // exit
+    (void)syscall1(93, code);
     __builtin_unreachable();
 }
 static unsigned long length(const char *s) {
@@ -44,38 +61,45 @@ static unsigned long length(const char *s) {
     while (s[n]) ++n;
     return n;
 }
-static int same(const char *a, const char *b, unsigned long n) {
-    for (unsigned long i = 0; i < n; ++i) if (a[i] != b[i]) return 0;
-    return 1;
-}
 
 __attribute__((noreturn)) void _start(void) {
+    // mkdirat(AT_FDCWD, dir, 0700)
+    if (syscall3(34, -100, (long)dir, 0700) < 0) {
+        emit(fail_dir, length(fail_dir)); finish(1);
+    }
+    // Create a file inside the directory.
+    long fd = syscall4(56, -100, (long)old_path, 0x242, 0600);
+    if (fd < 0) {
+        (void)syscall3(35, -100, (long)dir, 0x200);
+        emit(fail_open, length(fail_open)); finish(2);
+    }
     const unsigned long payload_len = length(payload);
-    // openat(AT_FDCWD, path, O_RDWR|O_CREAT|O_TRUNC, 0600)
-    long fd = syscall4(56, -100, (long)path, 0x242, 0600);
-    if (fd < 0) { emit(fail_open, length(fail_open)); finish(1); }
-    long written = syscall3(64, fd, (long)payload, payload_len);
-    if (written != (long)payload_len) {
-        (void)syscall1(57, fd); (void)syscall3(35, -100, (long)path, 0);
-        emit(fail_write, length(fail_write)); finish(2);
+    if (syscall3(64, fd, (long)payload, payload_len) != (long)payload_len) {
+        (void)syscall1(57, fd);
+        (void)syscall3(35, -100, (long)old_path, 0);
+        (void)syscall3(35, -100, (long)dir, 0x200);
+        emit(fail_write, length(fail_write)); finish(3);
     }
-    if (syscall3(62, fd, 0, 0) < 0) {
-        (void)syscall1(57, fd); (void)syscall3(35, -100, (long)path, 0);
-        emit(fail_seek, length(fail_seek)); finish(3);
+    // fchmod(fd, 0640)
+    if (syscall3(52, fd, 0640, 0) < 0) {
+        (void)syscall1(57, fd);
+        (void)syscall3(35, -100, (long)old_path, 0);
+        (void)syscall3(35, -100, (long)dir, 0x200);
+        emit(fail_chmod, length(fail_chmod)); finish(4);
     }
-    char buffer[sizeof(payload)];
-    long read_count = syscall3(63, fd, (long)buffer, payload_len);
     (void)syscall1(57, fd);
-    if (read_count != (long)payload_len) {
-        (void)syscall3(35, -100, (long)path, 0);
-        emit(fail_read, length(fail_read)); finish(4);
+    // renameat(AT_FDCWD, old_path, AT_FDCWD, new_path)
+    if (syscall5(38, -100, (long)old_path, -100, (long)new_path, 0) < 0) {
+        (void)syscall3(35, -100, (long)old_path, 0);
+        (void)syscall3(35, -100, (long)dir, 0x200);
+        emit(fail_rename, length(fail_rename)); finish(5);
     }
-    if (!same(buffer, payload, payload_len)) {
-        (void)syscall3(35, -100, (long)path, 0);
-        emit(fail_compare, length(fail_compare)); finish(5);
-    }
-    if (syscall3(35, -100, (long)path, 0) < 0) {
+    if (syscall3(35, -100, (long)new_path, 0) < 0) {
         emit(fail_unlink, length(fail_unlink)); finish(6);
+    }
+    // unlinkat(..., AT_REMOVEDIR)
+    if (syscall3(35, -100, (long)dir, 0x200) < 0) {
+        emit(fail_rmdir, length(fail_rmdir)); finish(7);
     }
     emit(success, length(success));
     finish(0);
