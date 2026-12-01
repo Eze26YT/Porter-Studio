@@ -468,14 +468,23 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
     }
     snprintf(loader_env, env_size, "PROOT_LOADER=%s", loader);
 
-    if (pipe(stdout_pipe) != 0 || pipe(error_pipe) != 0) {
+    if (pipe(stdout_pipe) != 0) {
         int saved = errno;
-        if (stdout_pipe[0] >= 0) { close(stdout_pipe[0]); close(stdout_pipe[1]); }
         free(loader_env);
         (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         (*env)->ReleaseStringUTFChars(env, loader_path, loader);
         (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
-        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_INCONCLUSIVE\\npipe failed: %s", strerror(saved));
+        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nstdout pipe failed: %s", strerror(saved));
+        return (*env)->NewStringUTF(env, output);
+    }
+    if (pipe(error_pipe) != 0) {
+        int saved = errno;
+        close(stdout_pipe[0]); close(stdout_pipe[1]);
+        free(loader_env);
+        (*env)->ReleaseStringUTFChars(env, executable_path, executable);
+        (*env)->ReleaseStringUTFChars(env, loader_path, loader);
+        (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
+        snprintf(output, sizeof(output), "PORTER_PROOT_COMMAND_INCONCLUSIVE\\nerror pipe failed: %s", strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
     if (fcntl(error_pipe[1], F_SETFD, FD_CLOEXEC) == -1) {
@@ -563,8 +572,8 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
                  strerror(exec_error), exec_error, captured);
     } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_OK\\ncommand=/system/bin/toybox true\\nexit_code=0\\nrootfs=%s\\n%s",
-                 rootfs_path == NULL ? "" : "app-private empty rootfs", captured);
+                 "PORTER_PROOT_COMMAND_OK\\ncommand=/system/bin/toybox true\\nexit_code=0\\nrootfs=app-private empty rootfs\\n%s",
+                 captured);
     } else if (WIFEXITED(status)) {
         snprintf(output, sizeof(output),
                  "PORTER_PROOT_COMMAND_FAILED\\nexit_code=%d\\n%s",
