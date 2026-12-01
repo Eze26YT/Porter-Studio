@@ -391,7 +391,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProot(
         used += (size_t) count;
         if (used >= sizeof(captured) - 1) break;
     }
-    captured[used] = '\\0';
+    captured[used] = '\0';
     close(stdout_pipe[0]);
 
     ssize_t error_bytes;
