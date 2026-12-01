@@ -23,13 +23,6 @@ static inline long syscall1(long n, long a) {
     __asm__ volatile("svc 0" : "+r"(x0) : "r"(x8) : "memory");
     return x0;
 }
-static inline long syscall2(long n, long a, long b) {
-    register long x0 __asm__("x0") = a;
-    register long x1 __asm__("x1") = b;
-    register long x8 __asm__("x8") = n;
-    __asm__ volatile("svc 0" : "+r"(x0) : "r"(x1), "r"(x8) : "memory");
-    return x0;
-}
 static inline long syscall4(long n, long a, long b, long c, long d) {
     register long x0 __asm__("x0") = a;
     register long x1 __asm__("x1") = b;
@@ -63,25 +56,25 @@ __attribute__((noreturn)) void _start(void) {
     if (fd < 0) { emit(fail_open, length(fail_open)); finish(1); }
     long written = syscall3(64, fd, (long)payload, payload_len);
     if (written != (long)payload_len) {
-        (void)syscall1(57, fd); (void)syscall2(35, -100, (long)path);
+        (void)syscall1(57, fd); (void)syscall3(35, -100, (long)path, 0);
         emit(fail_write, length(fail_write)); finish(2);
     }
     if (syscall3(62, fd, 0, 0) < 0) {
-        (void)syscall1(57, fd); (void)syscall2(35, -100, (long)path);
+        (void)syscall1(57, fd); (void)syscall3(35, -100, (long)path, 0);
         emit(fail_seek, length(fail_seek)); finish(3);
     }
     char buffer[sizeof(payload)];
     long read_count = syscall3(63, fd, (long)buffer, payload_len);
     (void)syscall1(57, fd);
     if (read_count != (long)payload_len) {
-        (void)syscall2(35, -100, (long)path);
+        (void)syscall3(35, -100, (long)path, 0);
         emit(fail_read, length(fail_read)); finish(4);
     }
     if (!same(buffer, payload, payload_len)) {
-        (void)syscall2(35, -100, (long)path);
+        (void)syscall3(35, -100, (long)path, 0);
         emit(fail_compare, length(fail_compare)); finish(5);
     }
-    if (syscall2(35, -100, (long)path) < 0) {
+    if (syscall3(35, -100, (long)path, 0) < 0) {
         emit(fail_unlink, length(fail_unlink)); finish(6);
     }
     emit(success, length(success));
