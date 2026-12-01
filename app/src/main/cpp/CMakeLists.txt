@@ -93,3 +93,16 @@ add_custom_command(TARGET porter_proot_signal_probe POST_BUILD
     COMMENT "Packaging freestanding ARM64 PRoot signal probe"
     VERBATIM
 )
+
+# Freestanding ARM64 guest to validate anonymous pipe IPC under PRoot.
+add_executable(porter_proot_pipe_probe proot_pipe_probe.c)
+set_target_properties(porter_proot_pipe_probe PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+)
+target_compile_options(porter_proot_pipe_probe PRIVATE -Wall -Wextra -Werror -fno-stack-protector)
+target_link_options(porter_proot_pipe_probe PRIVATE -nostdlib -static -Wl,-e,_start -Wl,--build-id=none)
+add_custom_command(TARGET porter_proot_pipe_probe POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:porter_proot_pipe_probe>" "${PORTER_PROBE_ABI_DIR}/libporter_proot_pipe_probe.so"
+    COMMENT "Packaging freestanding ARM64 PRoot pipe probe"
+    VERBATIM
+)
