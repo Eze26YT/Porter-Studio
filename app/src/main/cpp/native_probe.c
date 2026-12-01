@@ -444,7 +444,8 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProot(
 JNIEXPORT jstring JNICALL
 Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotCommand(
         JNIEnv *env, jobject thiz, jstring executable_path, jstring loader_path,
-        jstring rootfs_path, jstring temp_path) {
+        jstring rootfs_path, jstring temp_path, jstring command_path,
+        jstring command_arg, jboolean bind_system) {
     (void) thiz;
     char output[6144];
     char captured[4096];
@@ -456,11 +457,16 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
     const char *loader = (*env)->GetStringUTFChars(env, loader_path, NULL);
     const char *rootfs = (*env)->GetStringUTFChars(env, rootfs_path, NULL);
     const char *temp = (*env)->GetStringUTFChars(env, temp_path, NULL);
-    if (executable == NULL || loader == NULL || rootfs == NULL || temp == NULL) {
+    const char *command = (*env)->GetStringUTFChars(env, command_path, NULL);
+    const char *argument = command_arg == NULL ? NULL : (*env)->GetStringUTFChars(env, command_arg, NULL);
+    if (executable == NULL || loader == NULL || rootfs == NULL || temp == NULL ||
+        command == NULL || (command_arg != NULL && argument == NULL)) {
         if (executable != NULL) (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         if (loader != NULL) (*env)->ReleaseStringUTFChars(env, loader_path, loader);
         if (rootfs != NULL) (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
         if (temp != NULL) (*env)->ReleaseStringUTFChars(env, temp_path, temp);
+        if (command != NULL) (*env)->ReleaseStringUTFChars(env, command_path, command);
+        if (argument != NULL) (*env)->ReleaseStringUTFChars(env, command_arg, argument);
         return (*env)->NewStringUTF(env, "PORTER_PROOT_COMMAND_INCONCLUSIVE\nCould not read PRoot arguments.");
     }
 
@@ -472,6 +478,10 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         (*env)->ReleaseStringUTFChars(env, executable_path, executable);
         (*env)->ReleaseStringUTFChars(env, loader_path, loader);
         (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
+        (*env)->ReleaseStringUTFChars(env, temp_path, temp);
+        (*env)->ReleaseStringUTFChars(env, command_path, command);
+        if (argument != NULL) (*env)->ReleaseStringUTFChars(env, command_arg, argument);
+        free(loader_env); free(temp_env);
         return (*env)->NewStringUTF(env, "PORTER_PROOT_COMMAND_INCONCLUSIVE\nCould not allocate environment.");
     }
     snprintf(loader_env, env_size, "PROOT_LOADER=%s", loader);
@@ -532,15 +542,21 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
             _exit(126);
         }
         close(stdout_pipe[1]);
-        char *const argv[] = {
-            (char *) "porter-proot",
-            (char *) "-v", (char *) "2",
-            (char *) "-r", (char *) rootfs,
-            (char *) "-b", (char *) "/system:/system",
-            (char *) "/system/bin/toybox",
-            (char *) "true",
-            NULL
-        };
+        char *argv[12];
+        int ai = 0;
+        argv[ai++] = (char *) "porter-proot";
+        argv[ai++] = (char *) "-v";
+        argv[ai++] = (char *) "2";
+        argv[ai++] = (char *) "-r";
+        argv[ai++] = (char *) rootfs;
+        if (bind_system == JNI_TRUE) {
+            argv[ai++] = (char *) "-b";
+            argv[ai++] = (char *) "/system:/system";
+        }
+        argv[ai++] = (char *) command;
+        if (argument != NULL && argument[0] != '\\0')
+            argv[ai++] = (char *) argument;
+        argv[ai] = NULL;
         char *const child_env[] = { loader_env, temp_env, (char *) "PATH=/system/bin", NULL };
         execve(executable, argv, child_env);
         int saved = errno;
@@ -572,6 +588,8 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
     (*env)->ReleaseStringUTFChars(env, loader_path, loader);
     (*env)->ReleaseStringUTFChars(env, rootfs_path, rootfs);
     (*env)->ReleaseStringUTFChars(env, temp_path, temp);
+    (*env)->ReleaseStringUTFChars(env, command_path, command);
+    if (argument != NULL) (*env)->ReleaseStringUTFChars(env, command_arg, argument);
 
     if (waited != child || error_bytes < 0) {
         int saved = errno;
