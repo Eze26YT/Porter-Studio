@@ -196,10 +196,17 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePrivateExec
         return (*env)->NewStringUTF(env, "PORTER_PRIVATE_EXEC_INCONCLUSIVE\nCould not read executable path.");
     }
 
-    if (pipe(stdout_pipe) != 0 || pipe(error_pipe) != 0) {
+    if (pipe(stdout_pipe) != 0) {
         int saved = errno;
         (*env)->ReleaseStringUTFChars(env, executable_path, path);
-        snprintf(output, sizeof(output), "PORTER_PRIVATE_EXEC_INCONCLUSIVE\npipe failed: %s", strerror(saved));
+        snprintf(output, sizeof(output), "PORTER_PRIVATE_EXEC_INCONCLUSIVE\nstdout pipe failed: %s", strerror(saved));
+        return (*env)->NewStringUTF(env, output);
+    }
+    if (pipe(error_pipe) != 0) {
+        int saved = errno;
+        close(stdout_pipe[0]); close(stdout_pipe[1]);
+        (*env)->ReleaseStringUTFChars(env, executable_path, path);
+        snprintf(output, sizeof(output), "PORTER_PRIVATE_EXEC_INCONCLUSIVE\nerror pipe failed: %s", strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
     if (fcntl(error_pipe[1], F_SETFD, FD_CLOEXEC) == -1) {
