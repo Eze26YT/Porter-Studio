@@ -7,6 +7,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <signal.h>
+#include <fcntl.h>
 
 JNIEXPORT jstring JNICALL
 Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbe(
@@ -114,13 +115,13 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeExec(
     int exec_error = 0;
 
     if (pipe(error_pipe) != 0) {
-        snprintf(output, sizeof(output), "PORTER_EXEC_INCONCLUSIVE\\npipe failed: %s", strerror(errno));
+        snprintf(output, sizeof(output), "PORTER_EXEC_INCONCLUSIVE\npipe failed: %s", strerror(errno));
         return (*env)->NewStringUTF(env, output);
     }
     if (fcntl(error_pipe[1], F_SETFD, FD_CLOEXEC) == -1) {
         int saved = errno;
         close(error_pipe[0]); close(error_pipe[1]);
-        snprintf(output, sizeof(output), "PORTER_EXEC_INCONCLUSIVE\\nfcntl failed: %s", strerror(saved));
+        snprintf(output, sizeof(output), "PORTER_EXEC_INCONCLUSIVE\nfcntl failed: %s", strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
 
@@ -128,7 +129,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeExec(
     if (child < 0) {
         int saved = errno;
         close(error_pipe[0]); close(error_pipe[1]);
-        snprintf(output, sizeof(output), "PORTER_EXEC_UNAVAILABLE\\nfork failed: %s", strerror(saved));
+        snprintf(output, sizeof(output), "PORTER_EXEC_UNAVAILABLE\nfork failed: %s", strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
     if (child == 0) {
@@ -157,21 +158,21 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeExec(
             while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
         }
         snprintf(output, sizeof(output),
-                 "PORTER_EXEC_INCONCLUSIVE\\nprocess result could not be collected: %s",
+                 "PORTER_EXEC_INCONCLUSIVE\nprocess result could not be collected: %s",
                  strerror(saved));
     } else if (bytes_read > 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_EXEC_BLOCKED\\nexecve(/system/bin/toybox) failed: %s (errno=%d)",
+                 "PORTER_EXEC_BLOCKED\nexecve(/system/bin/toybox) failed: %s (errno=%d)",
                  strerror(exec_error), exec_error);
     } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_EXEC_OK\\ncommand=/system/bin/toybox true\\nexit_code=0");
+                 "PORTER_EXEC_OK\ncommand=/system/bin/toybox true\nexit_code=0");
     } else if (WIFEXITED(status)) {
-        snprintf(output, sizeof(output), "PORTER_EXEC_FAILED\\ncommand exited with code %d", WEXITSTATUS(status));
+        snprintf(output, sizeof(output), "PORTER_EXEC_FAILED\ncommand exited with code %d", WEXITSTATUS(status));
     } else if (WIFSIGNALED(status)) {
-        snprintf(output, sizeof(output), "PORTER_EXEC_FAILED\\ncommand terminated by signal %d", WTERMSIG(status));
+        snprintf(output, sizeof(output), "PORTER_EXEC_FAILED\ncommand terminated by signal %d", WTERMSIG(status));
     } else {
-        snprintf(output, sizeof(output), "PORTER_EXEC_INCONCLUSIVE\\nunknown child process status");
+        snprintf(output, sizeof(output), "PORTER_EXEC_INCONCLUSIVE\nunknown child process status");
     }
     return (*env)->NewStringUTF(env, output);
 }
