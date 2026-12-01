@@ -10,6 +10,7 @@ import java.io.File
 class NativeRuntimeProbeActivity : Activity() {
     private external fun nativeProbe(): String
     private external fun nativeProbePtrace(): String
+    private external fun nativeProbePtraceAdvanced(): String
     private external fun nativeProbeExec(): String
     private external fun nativeProbePrivateExec(executablePath: String): String
     private external fun nativeProbeProot(executablePath: String, loaderPath: String): String
@@ -43,6 +44,7 @@ class NativeRuntimeProbeActivity : Activity() {
             System.loadLibrary("porter_native_probe")
             val nativeOutput = nativeProbe()
             val ptraceOutput = nativeProbePtrace()
+            val ptraceAdvancedOutput = nativeProbePtraceAdvanced()
             val execOutput = nativeProbeExec()
             val privateExecOutput = runPrivateExecProbe()
             val prootOutput = runProotProbe()
@@ -59,6 +61,12 @@ class NativeRuntimeProbeActivity : Activity() {
                     "PRUEBA PTRACE: BLOQUEADA\n$ptraceOutput"
                 else ->
                     "PRUEBA PTRACE: INCONCLUSA\n$ptraceOutput"
+            }
+            val ptraceAdvancedSection = when {
+                ptraceAdvancedOutput.contains("PORTER_PTRACE_ADVANCED_OK") ->
+                    "PRUEBA PTRACE AVANZADA: CORRECTA\\n$ptraceAdvancedOutput"
+                else ->
+                    "PRUEBA PTRACE AVANZADA: FALLÓ O NO CONCLUYENTE\\n$ptraceAdvancedOutput"
             }
             val execSection = when {
                 execOutput.contains("PORTER_EXEC_OK") ->
