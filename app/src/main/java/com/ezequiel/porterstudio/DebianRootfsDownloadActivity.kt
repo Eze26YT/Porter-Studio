@@ -21,6 +21,7 @@ class DebianRootfsDownloadActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var progress: ProgressBar
     private lateinit var startButton: Button
+    private lateinit var installButton: Button
     @Volatile private var cancelled = false
     @Volatile private var connection: HttpURLConnection? = null
 
@@ -64,7 +65,26 @@ class DebianRootfsDownloadActivity : Activity() {
         layout.addView(status)
         layout.addView(progressBar, LinearLayout.LayoutParams(-1, dp(18)).apply { topMargin = dp(12) })
         layout.addView(startButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
+        installButton = Button(this).apply {
+            text = "INSTALAR DEBIAN EN PORTER STUDIO"
+            isEnabled = false
+            visibility = android.view.View.GONE
+            setOnClickListener { installDebian() }
+        }
+        layout.addView(installButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         setContentView(layout)
+
+        val installedMarker = File(filesDir, "porter-linux/rootfs-installed.txt")
+        if (installedMarker.isFile && File(filesDir, "porter-linux/rootfs/etc/os-release").isFile) {
+            status.text = "DEBIAN ARM64 YA ESTÁ INSTALADO\n\n" + installedMarker.readText()
+            installButton.text = "DEBIAN INSTALADO"
+            installButton.isEnabled = false
+            installButton.visibility = android.view.View.VISIBLE
+            startButton.isEnabled = false
+            startButton.text = "PAQUETE INSTALADO"
+            progress.progress = 100
+            return
+        }
 
         // Keep file hashing off the UI thread to avoid freezing the screen on large files.
         val finalFile = File(filesDir, "porter-linux/downloads/debian-trixie-arm64-rootfs.tar.xz")
@@ -78,7 +98,9 @@ class DebianRootfsDownloadActivity : Activity() {
                     if (verified) {
                         status.text = "PAQUETE YA DESCARGADO Y VERIFICADO\n\nArchivo: ${finalFile.name}\nTamaño: ${formatBytes(finalFile.length())}\nSHA-256 correcto. Próxima etapa: extracción segura."
                         progress.progress = 100
-                        startButton.text = "VERIFICADO"
+                        startButton.text = "PAQUETE VERIFICADO"
+                        installButton.isEnabled = true
+                        installButton.visibility = android.view.View.VISIBLE
                     } else {
                         status.text = "Hay un archivo anterior, pero no superó la comprobación SHA-256. Se podrá descargar nuevamente."
                         startButton.isEnabled = true
@@ -180,6 +202,42 @@ class DebianRootfsDownloadActivity : Activity() {
         progress.progress = if (ok) 100 else 0
         startButton.isEnabled = !ok
         startButton.text = if (ok) "PAQUETE VERIFICADO" else "REINTENTAR DESCARGA"
+        if (ok) {
+            installButton.isEnabled = true
+            installButton.visibility = android.view.View.VISIBLE
+        }
+    }
+
+    private fun installDebian() {
+        installButton.isEnabled = false
+        startButton.isEnabled = false
+        installButton.text = "INSTALANDO… NO CIERRES LA APP"
+        progress.progress = 0
+        Thread {
+            try {
+                val report = DebianRootfsInstaller.install(this, EXPECTED_SHA256) { message ->
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) status.text = message + "\n\nNo cierres Porter Studio."
+                    }
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    progress.progress = 100
+                    status.text = "DEBIAN ARM64 INSTALADO\n\nArchivos: ${report.files}\nDatos extraídos: ${formatBytes(report.bytes)}\nUbicación privada:\n${report.rootfs.absolutePath}\n\nLa distribución está instalada. La siguiente etapa será iniciar su shell mediante PRoot."
+                    installButton.text = "DEBIAN INSTALADO"
+                    installButton.isEnabled = false
+                    startButton.text = "INSTALACIÓN COMPLETADA"
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    status.text = "NO SE PUDO INSTALAR DEBIAN\n\n${error.message ?: error.javaClass.simpleName}\n\nLa descarga original se conservó."
+                    installButton.text = "REINTENTAR INSTALACIÓN"
+                    installButton.isEnabled = true
+                    startButton.isEnabled = true
+                }
+            }
+        }.start()
     }
 
     override fun onBackPressed() {
