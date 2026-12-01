@@ -64,9 +64,9 @@ class NativeRuntimeProbeActivity : Activity() {
             }
             val ptraceAdvancedSection = when {
                 ptraceAdvancedOutput.contains("PORTER_PTRACE_ADVANCED_OK") ->
-                    "PRUEBA PTRACE AVANZADA: CORRECTA\\n$ptraceAdvancedOutput"
+                    "PRUEBA PTRACE AVANZADA: CORRECTA\n$ptraceAdvancedOutput"
                 else ->
-                    "PRUEBA PTRACE AVANZADA: FALLÓ O NO CONCLUYENTE\\n$ptraceAdvancedOutput"
+                    "PRUEBA PTRACE AVANZADA: FALLÓ O NO CONCLUYENTE\n$ptraceAdvancedOutput"
             }
             val execSection = when {
                 execOutput.contains("PORTER_EXEC_OK") ->
@@ -108,7 +108,7 @@ class NativeRuntimeProbeActivity : Activity() {
                 else ->
                     "PRUEBA DE COMANDO DENTRO DE PROOT: INCONCLUSA\n$prootCommandOutput"
             }
-            nativeSection + "\n\n" + ptraceSection + "\n\n" + execSection +
+            nativeSection + "\n\n" + ptraceSection + "\n\n" + ptraceAdvancedSection + "\n\n" + execSection +
                 "\n\n" + packagedExecSection + "\n\n" + prootSection +
                 "\n\n" + prootCommandSection +
                 "\n\nLa prueba usa un rootfs de laboratorio vacío y enlaza /system para ejecutar toybox. Todavía no valida una distribución Linux/glibc ni Ghidra."
