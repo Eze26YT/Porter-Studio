@@ -31,8 +31,8 @@ void *memcpy(void *destination, const void *source, unsigned long count) {
 }
 static void emit_raw_result(const char *prefix, long value) {
     char out[160];
-    const char zero[] = " (zero bytes)\\n";
-    const char end[] = "\\n";
+    const char zero[] = " (zero bytes)\n";
+    const char end[] = "\n";
     unsigned long n = 0, start, digits = 0, v;
     while (prefix[n] && n < sizeof(out) - 32) { out[n] = prefix[n]; ++n; }
     if (value < 0) { out[n++] = '-'; v = (unsigned long)(-value); }
@@ -132,7 +132,7 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall1(57, fd);
         (void)syscall3(35, -100, (long)old_path, 0);
         (void)syscall3(35, -100, (long)dir, 0x200);
-        emit_raw_result("PORTER_PROOT_FILESYSTEM_OPENAT_FAIL\\nopenat raw return=", dirfd); finish(8);
+        emit_raw_result("PORTER_PROOT_FILESYSTEM_OPENAT_FAIL\nopenat raw return=", dirfd); finish(8);
     }
     char entries[512];
     int found = 0;
@@ -141,7 +141,7 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall1(57, dirfd);
         (void)syscall3(35, -100, (long)old_path, 0);
         (void)syscall3(35, -100, (long)dir, 0x200);
-        emit_raw_result("PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\\ngetdents64 raw return=", bytes);
+        emit_raw_result("PORTER_PROOT_FILESYSTEM_GETDENTS_FAIL\ngetdents64 raw return=", bytes);
         finish(8);
     }
     long pos = 0;
@@ -220,7 +220,7 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
         (void)syscall3(35, dirfd, (long)"nested", 0x200);
         (void)syscall1(57, dirfd);
-        emit("PORTER_PROOT_FILESYSTEM_STAT_FAIL\\nstat/lstat type detection failed\\n", length("PORTER_PROOT_FILESYSTEM_STAT_FAIL\\nstat/lstat type detection failed\\n")); finish(14);
+        emit("PORTER_PROOT_FILESYSTEM_STAT_FAIL\nstat/lstat type detection failed\n", length("PORTER_PROOT_FILESYSTEM_STAT_FAIL\nstat/lstat type detection failed\n")); finish(14);
     }
     // faccessat verifies that the created target is readable and writable.
     if (syscall4(48, dirfd, (long)"nested/relative.txt", 6, 0) < 0) {
@@ -228,7 +228,7 @@ __attribute__((noreturn)) void _start(void) {
         (void)syscall3(35, dirfd, (long)"nested/relative.txt", 0);
         (void)syscall3(35, dirfd, (long)"nested", 0x200);
         (void)syscall1(57, dirfd);
-        emit("PORTER_PROOT_FILESYSTEM_ACCESS_FAIL\\nfaccessat R_OK|W_OK failed\\n", length("PORTER_PROOT_FILESYSTEM_ACCESS_FAIL\\nfaccessat R_OK|W_OK failed\\n")); finish(15);
+        emit("PORTER_PROOT_FILESYSTEM_ACCESS_FAIL\nfaccessat R_OK|W_OK failed\n", length("PORTER_PROOT_FILESYSTEM_ACCESS_FAIL\nfaccessat R_OK|W_OK failed\n")); finish(15);
     }
     char link_target[64];
     long link_bytes = syscall4(78, dirfd, (long)"nested-link", (long)link_target, sizeof(link_target));
