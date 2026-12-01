@@ -17,6 +17,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
 
+        <activity android:name=".DebianRootfsDownloadActivity" android:exported="false" />
         <activity
             android:name=".NativeRuntimeProbeActivity"
             android:exported="false" />
