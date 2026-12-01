@@ -149,17 +149,17 @@ __attribute__((noreturn)) void _start(void) {
     if (waited != child || (status & 0x7f) != 0 || ((status >> 8) & 0xff) != 0)
         fail("wait4 status invalid", 11);
     if (events[0].data == 0x504F52544552ULL) {
-        emit("EPOLL_DATA_FIELD_MATCH\\n");
-        emit("PORTER_PROOT_EPOLL_OK\\n");
-        emit("epoll_create1=ok\\n");
-        emit("epoll_ctl_add=ok\\n");
-        emit("epoll_timeout=ok\\n");
-        emit("epoll_readiness=ok\\n");
-        emit("epoll_event_data=ok\\n");
-        emit("pipe_read=ok\\n");
-        emit("wait4=ok\\n");
+        emit("EPOLL_DATA_FIELD_MATCH\n");
+        emit("PORTER_PROOT_EPOLL_OK\n");
+        emit("epoll_create1=ok\n");
+        emit("epoll_ctl_add=ok\n");
+        emit("epoll_timeout=ok\n");
+        emit("epoll_readiness=ok\n");
+        emit("epoll_event_data=ok\n");
+        emit("pipe_read=ok\n");
+        emit("wait4=ok\n");
     } else {
-        emit("EPOLL_DATA_FIELD_UNVERIFIED\\n");
+        emit("EPOLL_DATA_FIELD_UNVERIFIED\n");
         emit("expected epoll data="); emit_hex(0x504F52544552ULL);
         emit("actual epoll data="); emit_hex(events[0].data);
         emit(success);
