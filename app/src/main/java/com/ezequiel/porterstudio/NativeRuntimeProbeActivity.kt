@@ -12,6 +12,7 @@ class NativeRuntimeProbeActivity : Activity() {
     private external fun nativeProbePtrace(): String
     private external fun nativeProbeExec(): String
     private external fun nativeProbePrivateExec(executablePath: String): String
+    private external fun nativeProbeProot(executablePath: String, loaderPath: String): String
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +44,7 @@ class NativeRuntimeProbeActivity : Activity() {
             val ptraceOutput = nativeProbePtrace()
             val execOutput = nativeProbeExec()
             val privateExecOutput = runPrivateExecProbe()
+            val prootOutput = runProotProbe()
             val nativeSection = if (nativeOutput.contains("PORTER_NATIVE_PROBE_OK")) {
                 "BIBLIOTECA NATIVA JNI CONFIRMADA\n\n$nativeOutput"
             } else {
@@ -76,9 +78,19 @@ class NativeRuntimeProbeActivity : Activity() {
                 else ->
                     "PRUEBA ELF DESDE nativeLibraryDir: INCONCLUSA\n$privateExecOutput"
             }
-            nativeSection + "\n\n" + ptraceSection + "\n\n" + execSection +
-                "\n\n" + packagedExecSection +
-                "\n\nEsta prueba ejecuta un ELF ARM64 empaquetado como biblioteca nativa y extraído por Android. Aunque funcione, no demuestra compatibilidad de PRoot, glibc ni Ghidra."
+            val prootSection = when {
+                prootOutput.contains("PORTER_PROOT_START_OK") ->
+                    "PRUEBA PROOT ANDROID/ARM64: ARRANQUE CORRECTO\\n$prootOutput"
+                prootOutput.contains("PORTER_PROOT_EXEC_BLOCKED") ||
+                    prootOutput.contains("PORTER_PROOT_START_FAILED") ||
+                    prootOutput.contains("PORTER_PROOT_UNAVAILABLE") ->
+                    "PRUEBA PROOT ANDROID/ARM64: FALLÓ\\n$prootOutput"
+                else ->
+                    "PRUEBA PROOT ANDROID/ARM64: INCONCLUSA\\n$prootOutput"
+            }
+            nativeSection + "\\n\\n" + ptraceSection + "\\n\\n" + execSection +
+                "\\n\\n" + packagedExecSection + "\\n\\n" + prootSection +
+                "\\n\\nLa prueba de PRoot solo consulta su versión. Todavía no valida interceptores, rootfs Linux/glibc ni Ghidra."
         } catch (e: UnsatisfiedLinkError) {
             "NO SE PUDO CARGAR LA BIBLIOTECA NATIVA\n\n" +
                 "Tipo: " + e.javaClass.simpleName +
@@ -106,4 +118,22 @@ class NativeRuntimeProbeActivity : Activity() {
             "PORTER_PRIVATE_EXEC_INCONCLUSIVE\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
         }
     }
+
+    private fun runProotProbe(): String {
+        return try {
+            val nativeDir = File(applicationInfo.nativeLibraryDir)
+            val executable = File(nativeDir, "libporter_proot.so")
+            val loader = File(nativeDir, "libporter_proot_loader.so")
+            if (!executable.isFile || !loader.isFile) {
+                return "PORTER_PROOT_INCONCLUSIVE\\nNo se encontraron los binarios PRoot empaquetados en nativeLibraryDir."
+            }
+            if (!executable.canExecute() || !loader.canExecute()) {
+                return "PORTER_PROOT_EXEC_BLOCKED\\nAndroid no marca PRoot o su loader como ejecutable."
+            }
+            nativeProbeProot(executable.absolutePath, loader.absolutePath)
+        } catch (e: Exception) {
+            "PORTER_PROOT_INCONCLUSIVE\\n${e.javaClass.simpleName}: ${e.message ?: "sin detalle"}"
+        }
+    }
+
 }
