@@ -554,7 +554,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
             argv[ai++] = (char *) "/system:/system";
         }
         argv[ai++] = (char *) command;
-        if (argument != NULL && argument[0] != '\\0')
+        if (argument != NULL && argument[0] != '\0')
             argv[ai++] = (char *) argument;
         argv[ai] = NULL;
         char *const child_env[] = { loader_env, temp_env, (char *) "PATH=/system/bin", NULL };
@@ -602,8 +602,8 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
                  strerror(exec_error), exec_error, captured);
     } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_PROOT_COMMAND_OK\ncommand=/system/bin/toybox true\nexit_code=0\nrootfs=app-private empty rootfs\n%s",
-                 captured);
+                 "PORTER_PROOT_COMMAND_OK\ncommand=%s\nexit_code=0\nrootfs=app-private laboratory rootfs\n%s",
+                 command, captured);
     } else if (WIFEXITED(status)) {
         snprintf(output, sizeof(output),
                  "PORTER_PROOT_COMMAND_FAILED\nexit_code=%d\n%s",
