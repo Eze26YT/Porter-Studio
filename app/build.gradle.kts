@@ -52,6 +52,8 @@ val copyPorterExecProbe = tasks.register<Copy>("copyPorterExecProbe") {
     }
 }
 
-tasks.named("mergeDebugAssets").configure {
-    dependsOn(copyPorterExecProbe)
+tasks.configureEach {
+    if (name == "mergeDebugAssets") {
+        dependsOn(copyPorterExecProbe)
+    }
 }
