@@ -174,9 +174,13 @@ class NativeRuntimeProbeActivity : Activity() {
             }
             val rootfs = File(filesDir, "proot-lab-rootfs")
             val systemBin = File(rootfs, "system/bin")
+            val apexDir = File(rootfs, "apex")
             val tempDir = File(filesDir, "proot-tmp")
             if (!systemBin.mkdirs() && !systemBin.isDirectory) {
                 return "PORTER_PROOT_COMMAND_INCONCLUSIVE\nNo se pudo preparar el rootfs de laboratorio."
+            }
+            if (!apexDir.mkdirs() && !apexDir.isDirectory) {
+                return "PORTER_PROOT_COMMAND_INCONCLUSIVE\nNo se pudo preparar el punto de montaje /apex."
             }
             if (!tempDir.mkdirs() && !tempDir.isDirectory) {
                 return "PORTER_PROOT_COMMAND_INCONCLUSIVE\nNo se pudo preparar el directorio temporal privado."
@@ -207,7 +211,11 @@ class NativeRuntimeProbeActivity : Activity() {
             }
             val rootfs = File(filesDir, "proot-lab-rootfs")
             val binDir = File(rootfs, "bin")
+            val apexDir = File(rootfs, "apex")
             val tempDir = File(filesDir, "proot-tmp")
+            if (!apexDir.mkdirs() && !apexDir.isDirectory) {
+                return "PORTER_PROOT_DIRECT_LINKER_INCONCLUSIVE\nNo se pudo preparar el punto de montaje /apex."
+            }
             if (!binDir.mkdirs() && !binDir.isDirectory) {
                 return "PORTER_PROOT_DIRECT_LINKER_INCONCLUSIVE\nNo se pudo preparar /bin."
             }
@@ -224,7 +232,7 @@ class NativeRuntimeProbeActivity : Activity() {
                 loader.absolutePath,
                 rootfs.absolutePath,
                 tempDir.absolutePath,
-                "/system/bin/linker64",
+                File("/system/bin/linker64").canonicalPath,
                 "/bin/porter-dynamic-guest-probe",
                 true
             )
