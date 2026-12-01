@@ -48,7 +48,13 @@ Conclusión limitada: el dispositivo permite ejecutar este ELF Android/Bionic de
 
 ### Etapa 3 — validar PRoot sin rootfs completo
 
-Siguiente experimento: compilar una versión mínima de PRoot específicamente para Android/Bionic con el NDK, empaquetarla en el APK como binario nativo y ejecutarla desde `nativeLibraryDir`. Primero verificar que arranca y muestra su versión/ayuda; después intentar un comando trivial en un directorio de prueba vacío. No incorporar todavía un rootfs glibc ni Ghidra. Si esta prueba supera el arranque, seguir con las pruebas de interceptores ptrace, llamadas al sistema, señales, rutas, permisos y acceso al almacenamiento privado. Compilar o adaptar una versión de PRoot para Android/Bionic y probarla primero con un entorno mínimo y descartable. Comprobar ejecución del propio PRoot, interceptores ptrace, llamadas al sistema, señales, rutas, permisos y acceso al almacenamiento privado. No descargar una distribución completa hasta que una prueba mínima funcione en el dispositivo. Si no puede ejecutarse desde el sandbox, investigar una implementación Android/Bionic alternativa sin prometer compatibilidad glibc.
+**Preparación de compilación completada:** se seleccionó el fork público `berilevi/proot-static`, que contiene PRoot con parches de Termux y un script de compilación estática para Android ARM64. Porter Studio lo fija al commit `6f8ebfd8e24887dfba64c3f2d7d5fe9dc059b60e`; el workflow de Android lo compila con el NDK 27.2.12479018 y API 23. El script de Porter copia el ejecutable y su loader a la carpeta generada `jniLibs/arm64-v8a`, para que Android los extraiga a `nativeLibraryDir`. En ejecución, la prueba pasa la ruta del loader mediante `PROOT_LOADER`.
+
+La pantalla de diagnóstico ahora ejecutará `proot --version` desde `nativeLibraryDir` y mostrará salida y código de estado. **Esta prueba solo valida que el binario PRoot Android/Bionic arranca**; no demuestra todavía que PRoot pueda interceptar syscalls, iniciar un proceso invitado ni ejecutar un rootfs Linux/glibc.
+
+Si el arranque funciona, el siguiente paso será un directorio raíz de prueba mínimo y un comando trivial, seguido de pruebas de interceptores ptrace, llamadas al sistema, señales, rutas, permisos y acceso al almacenamiento privado. No descargar una distribución completa ni Ghidra hasta superar esas pruebas. Si falla, registrar el error exacto y adaptar el build/runtime antes de avanzar.
+
+Fuente de compilación: [berilevi/proot-static](https://github.com/berilevi/proot-static), commit fijado indicado arriba. PRoot está bajo GPL-2.0-or-later; revisar `docs/THIRD_PARTY_NOTICES.md` antes de distribuir APKs.
 
 ### Etapa 4 — Ghidra local
 
