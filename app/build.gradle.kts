@@ -15,7 +15,7 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DPORTER_PROBE_ASSET_DIR=" + layout.buildDirectory.dir("generated/porterProbeAssets/bin").get().asFile.absolutePath)
+                arguments += listOf("-DPORTER_PROBE_JNILIBS_DIR=" + layout.buildDirectory.dir("generated/porterProbeJniLibs").get().asFile.absolutePath)
             }
         }
     }
@@ -35,14 +35,12 @@ dependencies {
     implementation("org.tukaani:xz:1.10")
 }
 
-
-// CMake copies the standalone probe directly into this generated asset directory.
-// This avoids guessing AGP internal CMake output paths.
-val porterProbeAssets = layout.buildDirectory.dir("generated/porterProbeAssets")
-android.sourceSets.getByName("main").assets.srcDir(porterProbeAssets)
+// CMake generates the standalone test payload in the standard jniLibs layout.
+val porterProbeJniLibs = layout.buildDirectory.dir("generated/porterProbeJniLibs")
+android.sourceSets.getByName("main").jniLibs.srcDir(porterProbeJniLibs)
 
 tasks.configureEach {
-    if (name == "mergeDebugAssets") {
+    if (name == "mergeDebugJniLibFolders") {
         dependsOn("externalNativeBuildDebug")
     }
 }
