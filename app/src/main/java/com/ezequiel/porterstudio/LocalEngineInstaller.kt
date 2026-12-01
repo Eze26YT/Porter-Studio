@@ -200,11 +200,11 @@ internal object LocalEngineInstaller {
                 expectedSha256 = mapOf("probe.txt" to expectedHash)
             )
             installed = File(report.installedDirectory)
-            val manifestVerification = verifyInstalledPackage(installed)
+            val manifestResult = verifyInstalledPackageDetailed(installed)
             val fileCountOk = report.filesVerified == 1
             val byteCountOk = report.totalBytes == sample.size.toLong()
-            validInstall = fileCountOk && byteCountOk && manifestVerification
-            diagnostic = "archivos=${report.filesVerified}/1; bytes=${report.totalBytes}/${sample.size}; manifiesto=${if (manifestVerification) "válido" else "no válido"}"
+            validInstall = fileCountOk && byteCountOk && manifestResult.valid
+            diagnostic = "archivos=${report.filesVerified}/1; bytes=${report.totalBytes}/${sample.size}; manifiesto=${if (manifestResult.valid) "válido" else "no válido: ${manifestResult.reason}"}"
 
             val installedProbe = File(installed, "probe.txt")
             installedProbe.appendText("_ALTERED", Charsets.UTF_8)
@@ -239,30 +239,75 @@ internal object LocalEngineInstaller {
         )
     }
 
-    fun verifyInstalledPackage(directory: File): Boolean {
+    private data class VerificationResult(val valid: Boolean, val reason: String)
+
+    fun verifyInstalledPackage(directory: File): Boolean =
+        verifyInstalledPackageDetailed(directory).valid
+
+    /**
+     * Verifies both the package contents and the complete installation manifest.
+     * The reason is kept for the local self-test so failures are actionable.
+     */
+    private fun verifyInstalledPackageDetailed(directory: File): VerificationResult {
         return try {
+            if (!directory.isDirectory) return VerificationResult(false, "directorio de instalación inexistente")
             val manifestFile = File(directory, MANIFEST_FILE)
-            if (!directory.isDirectory || !manifestFile.isFile) return false
+            if (!manifestFile.isFile) return VerificationResult(false, "falta installed.json")
+
             val manifest = JSONObject(manifestFile.readText(Charsets.UTF_8))
-            val entries = manifest.getJSONArray("files")
+            if (manifest.optInt("schemaVersion", -1) != 1) {
+                return VerificationResult(false, "schemaVersion desconocida")
+            }
+            if (manifest.optString("engineId").isBlank() || manifest.optString("version").isBlank()) {
+                return VerificationResult(false, "faltan engineId o version")
+            }
+
+            val entries = manifest.optJSONArray("files")
+                ?: return VerificationResult(false, "falta la lista files")
+            if (entries.length() == 0) return VerificationResult(false, "la lista files está vacía")
+            if (manifest.optInt("fileCount", -1) != entries.length()) {
+                return VerificationResult(false, "fileCount no coincide con files")
+            }
+
             val expected = linkedMapOf<String, String>()
             for (index in 0 until entries.length()) {
-                val item = entries.getJSONObject(index)
-                val path = item.getString("path")
+                val item = entries.optJSONObject(index)
+                    ?: return VerificationResult(false, "entrada $index no es un objeto")
+                val path = item.optString("path")
+                val hash = item.optString("sha256")
                 validateRelativePath(path)
-                expected[path] = item.getString("sha256")
+                if (!hash.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+                    return VerificationResult(false, "SHA-256 inválido en $path")
+                }
+                if (expected.put(path, hash) != null) {
+                    return VerificationResult(false, "ruta duplicada en manifiesto: $path")
+                }
             }
-            val actualFiles = collectFiles(directory).filter { it.name != MANIFEST_FILE }
+
+            val actualFiles = collectFiles(directory).filter { it != manifestFile }
             val actualPaths = actualFiles.map {
                 directory.toPath().relativize(it.toPath()).toString().replace(File.separatorChar, '/')
             }.toSet()
-            if (actualPaths != expected.keys) return false
-            actualFiles.all { file ->
-                val relative = directory.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/')
-                sha256(file).equals(expected[relative], ignoreCase = true)
+            if (actualPaths != expected.keys) {
+                val missing = expected.keys - actualPaths
+                val unexpected = actualPaths - expected.keys
+                return VerificationResult(false, "archivos distintos; faltan=$missing; sobran=$unexpected")
             }
-        } catch (_: Exception) {
-            false
+
+            var measuredBytes = 0L
+            for (file in actualFiles) {
+                val relative = directory.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/')
+                if (!sha256(file).equals(expected[relative], ignoreCase = true)) {
+                    return VerificationResult(false, "el SHA-256 no coincide para $relative")
+                }
+                measuredBytes += file.length()
+            }
+            if (manifest.optLong("totalBytes", -1L) != measuredBytes) {
+                return VerificationResult(false, "totalBytes no coincide: manifiesto=${manifest.optLong("totalBytes", -1L)}, real=$measuredBytes")
+            }
+            VerificationResult(true, "correcto")
+        } catch (error: Exception) {
+            VerificationResult(false, "${error.javaClass.simpleName}: ${error.message ?: "error al leer el manifiesto"}")
         }
     }
 
