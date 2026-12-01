@@ -26,8 +26,8 @@ else()
 endif()
 
 
-// Freestanding ARM64 ELF used as a guest executable inside PRoot. It has no
-// PT_INTERP and makes only write/exit syscalls, isolating PRoot from Bionic.
+# Freestanding ARM64 ELF used as a guest executable inside PRoot. It has no
+# PT_INTERP and makes only write/exit syscalls, isolating PRoot from Bionic.
 add_executable(porter_proot_guest_probe proot_guest_probe.c)
 set_target_properties(porter_proot_guest_probe PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
