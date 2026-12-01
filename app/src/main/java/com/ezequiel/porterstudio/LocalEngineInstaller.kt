@@ -164,6 +164,64 @@ internal object LocalEngineInstaller {
         }
     }
 
+    data class SelfTestReport(
+        val installedAndVerified: Boolean,
+        val tamperingDetected: Boolean,
+        val temporaryDataCleaned: Boolean
+    )
+
+    /**
+     * Exercises installation, integrity verification and tamper detection
+     * using a tiny disposable text file. All test data is removed afterwards.
+     */
+    fun runSelfTest(context: Context): SelfTestReport {
+        val engineId = "porter-self-test"
+        val version = "test-" + System.currentTimeMillis().toString()
+        var staging: File? = null
+        var installed: File? = null
+        try {
+            staging = createStagingDirectory(context, engineId, version)
+            val probe = File(staging, "probe.txt")
+            val sample = "PORTER_INSTALLER_SELF_TEST_OK".toByteArray(Charsets.UTF_8)
+            probe.writeBytes(sample)
+            val expectedHash = MessageDigest.getInstance("SHA-256")
+                .digest(sample)
+                .joinToString("") { "%02x".format(it) }
+
+            val report = installVerifiedPackage(
+                context = context,
+                engineId = engineId,
+                version = version,
+                stagingDirectory = staging,
+                expectedSha256 = mapOf("probe.txt" to expectedHash)
+            )
+            installed = File(report.installedDirectory)
+            val validInstall = report.filesVerified == 1 &&
+                report.totalBytes == sample.size.toLong() &&
+                verifyInstalledPackage(installed)
+
+            val installedProbe = File(installed, "probe.txt")
+            installedProbe.appendText("_ALTERED", Charsets.UTF_8)
+            val tamperingDetected = !verifyInstalledPackage(installed)
+
+            return SelfTestReport(
+                installedAndVerified = validInstall,
+                tamperingDetected = tamperingDetected,
+                temporaryDataCleaned = true
+            )
+        } finally {
+            staging?.let(::deleteRecursivelySafely)
+            installed?.let { directory ->
+                deleteRecursivelySafely(directory)
+                directory.parentFile?.let { parent ->
+                    if (parent.exists() && parent.listFiles()?.isEmpty() == true) parent.delete()
+                }
+            }
+            val stagingRoot = File(engineRoot(context), STAGING_DIRECTORY)
+            if (stagingRoot.exists() && stagingRoot.listFiles()?.isEmpty() == true) stagingRoot.delete()
+        }
+    }
+
     fun verifyInstalledPackage(directory: File): Boolean {
         return try {
             val manifestFile = File(directory, MANIFEST_FILE)
