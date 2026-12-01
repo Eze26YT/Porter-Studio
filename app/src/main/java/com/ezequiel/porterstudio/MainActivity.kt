@@ -108,7 +108,22 @@ class MainActivity : Activity() {
         content.addView(nativeProbeButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val linuxButton = Button(this).apply { text = "ENTORNO LINUX PRIVADO"; setOnClickListener { showLinuxEnvironmentStatus() } }
         content.addView(linuxButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val debianButton = Button(this).apply { text = "INSTALAR ENTORNO DEBIAN ARM64"; setOnClickListener { startActivity(Intent(this@MainActivity, DebianRootfsDownloadActivity::class.java)) } }
+        val debianButton = Button(this).apply {
+            text = "INSTALAR ENTORNO DEBIAN ARM64"
+            setOnClickListener {
+                try {
+                    startActivity(Intent(this@MainActivity, DebianRootfsDownloadActivity::class.java))
+                } catch (error: Exception) {
+                    val diagnostic = error.stackTraceToString()
+                    try { java.io.File(filesDir, "porter-startup-error.txt").writeText(diagnostic) } catch (_: Exception) { }
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("No se pudo abrir Debian")
+                        .setMessage((error.message ?: error.javaClass.simpleName) + "\n\nDiagnóstico guardado en archivos privados de Porter Studio.")
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
+            }
+        }
         content.addView(debianButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
         content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
