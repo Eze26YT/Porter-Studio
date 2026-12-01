@@ -18,15 +18,15 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbe(
 
     if (uname(&info) != 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_NATIVE_PROBE_ERROR\\nuname failed: %s", strerror(errno));
+                 "PORTER_NATIVE_PROBE_ERROR\nuname failed: %s", strerror(errno));
         return (*env)->NewStringUTF(env, output);
     }
 
     snprintf(output, sizeof(output),
-             "PORTER_NATIVE_PROBE_OK\\n"
-             "system=%s\\n"
-             "release=%s\\n"
-             "machine=%s\\n"
+             "PORTER_NATIVE_PROBE_OK\n"
+             "system=%s\n"
+             "release=%s\n"
+             "machine=%s\n"
              "execution=JNI shared library",
              info.sysname, info.release, info.machine);
 
@@ -48,7 +48,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtrace(
     pid_t child = fork();
     if (child < 0) {
         snprintf(output, sizeof(output),
-                 "PORTER_PTRACE_UNAVAILABLE\\nfork failed: %s", strerror(errno));
+                 "PORTER_PTRACE_UNAVAILABLE\nfork failed: %s", strerror(errno));
         return (*env)->NewStringUTF(env, output);
     }
 
@@ -61,7 +61,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtrace(
         kill(child, SIGKILL);
         while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
         snprintf(output, sizeof(output),
-                 "PORTER_PTRACE_BLOCKED\\nPTRACE_ATTACH failed: %s (errno=%d)",
+                 "PORTER_PTRACE_BLOCKED\nPTRACE_ATTACH failed: %s (errno=%d)",
                  strerror(saved), saved);
         return (*env)->NewStringUTF(env, output);
     }
@@ -77,7 +77,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtrace(
         kill(child, SIGKILL);
         while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
         snprintf(output, sizeof(output),
-                 "PORTER_PTRACE_INCONCLUSIVE\\nwaitpid/status failed: %s",
+                 "PORTER_PTRACE_INCONCLUSIVE\nwaitpid/status failed: %s",
                  saved ? strerror(saved) : "el proceso no quedó detenido");
         return (*env)->NewStringUTF(env, output);
     }
@@ -87,7 +87,7 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtrace(
         kill(child, SIGKILL);
         while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
         snprintf(output, sizeof(output),
-                 "PORTER_PTRACE_INCONCLUSIVE\\nPTRACE_DETACH failed: %s",
+                 "PORTER_PTRACE_INCONCLUSIVE\nPTRACE_DETACH failed: %s",
                  strerror(saved));
         return (*env)->NewStringUTF(env, output);
     }
@@ -96,6 +96,6 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbePtrace(
     while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
 
     snprintf(output, sizeof(output),
-             "PORTER_PTRACE_OK\\nPTRACE_ATTACH y PTRACE_DETACH funcionaron sobre un proceso hijo.");
+             "PORTER_PTRACE_OK\nPTRACE_ATTACH y PTRACE_DETACH funcionaron sobre un proceso hijo.");
     return (*env)->NewStringUTF(env, output);
 }
