@@ -1,11 +1,14 @@
-*** Begin Patch
-*** Update File: ghidra/CMakeLists.txt
-@@
- if(BUILD_SLASPECS)
+diff --git a/ghidra/CMakeLists.txt b/ghidra/CMakeLists.txt
+--- a/ghidra/CMakeLists.txt
++++ b/ghidra/CMakeLists.txt
+@@ -257,5 +257,56 @@
+-if(BUILD_SLASPECS)
 -	file(GLOB_RECURSE SLASPEC_FILES "ghidra/Ghidra/Processors/*.slaspec")
 -	file(GLOB_RECURSE CPEC_FILES "ghidra/Ghidra/Processors/*.cspec")
 -	file(GLOB_RECURSE LDEFS_FILES "ghidra/Ghidra/Processors/*.ldefs")
 -	file(GLOB_RECURSE PSPEC_FILES "ghidra/Ghidra/Processors/*.pspec")
+-	set(SLAFILES "")
++if(BUILD_SLASPECS)
 +	# Keep the default Sleigh catalog useful for Android and common PC/console
 +	# targets without compiling every processor shipped by Ghidra. Override at
 +	# configure time with -DRZ_GHIDRA_PROCESSORS="AARCH64;ARM;x86;...".
@@ -61,5 +64,4 @@
 +		endif()
 +		list(APPEND sla_names "${sla_name}")
 +	endforeach()
- 	set(SLAFILES "")
-*** End Patch
++	set(SLAFILES "")
