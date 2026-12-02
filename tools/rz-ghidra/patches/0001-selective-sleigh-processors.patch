@@ -1,0 +1,65 @@
+*** Begin Patch
+*** Update File: ghidra/CMakeLists.txt
+@@
+ if(BUILD_SLASPECS)
+-	file(GLOB_RECURSE SLASPEC_FILES "ghidra/Ghidra/Processors/*.slaspec")
+-	file(GLOB_RECURSE CPEC_FILES "ghidra/Ghidra/Processors/*.cspec")
+-	file(GLOB_RECURSE LDEFS_FILES "ghidra/Ghidra/Processors/*.ldefs")
+-	file(GLOB_RECURSE PSPEC_FILES "ghidra/Ghidra/Processors/*.pspec")
++	# Keep the default Sleigh catalog useful for Android and common PC/console
++	# targets without compiling every processor shipped by Ghidra. Override at
++	# configure time with -DRZ_GHIDRA_PROCESSORS="AARCH64;ARM;x86;...".
++	set(RZ_GHIDRA_PROCESSORS "AARCH64;ARM;x86;MIPS;RISCV;PowerPC;Dalvik;JVM"
++		CACHE STRING "Ghidra processor directories to include in the Sleigh catalog")
++	if(NOT RZ_GHIDRA_PROCESSORS)
++		message(FATAL_ERROR "BUILD_SLASPECS is ON but RZ_GHIDRA_PROCESSORS is empty")
++	endif()
++
++	set(SLASPEC_FILES "")
++	set(CPEC_FILES "")
++	set(LDEFS_FILES "")
++	set(PSPEC_FILES "")
++	foreach(processor IN LISTS RZ_GHIDRA_PROCESSORS)
++		if(NOT processor MATCHES "^[A-Za-z0-9_+-]+$")
++			message(FATAL_ERROR "Invalid processor directory name: ${processor}")
++		endif()
++		set(processor_dir "ghidra/Ghidra/Processors/${processor}")
++		if(NOT IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${processor_dir}")
++			message(FATAL_ERROR "Requested Ghidra processor directory does not exist: ${processor_dir}")
++		endif()
++		file(GLOB_RECURSE processor_slaspecs "${processor_dir}/*.slaspec")
++		file(GLOB_RECURSE processor_cspecs "${processor_dir}/*.cspec")
++		file(GLOB_RECURSE processor_ldefs "${processor_dir}/*.ldefs")
++		file(GLOB_RECURSE processor_pspecs "${processor_dir}/*.pspec")
++		if(NOT processor_slaspecs)
++			message(FATAL_ERROR "No .slaspec files found for processor: ${processor}")
++		endif()
++		list(APPEND SLASPEC_FILES ${processor_slaspecs})
++		list(APPEND CPEC_FILES ${processor_cspecs})
++		list(APPEND LDEFS_FILES ${processor_ldefs})
++		list(APPEND PSPEC_FILES ${processor_pspecs})
++	endforeach()
++
++	# All Sleigh metadata is installed into one directory. Fail early rather
++	# than silently overwrite files if two processor families share a filename.
++	set(metadata_names "")
++	foreach(metadata_file ${CPEC_FILES} ${LDEFS_FILES} ${PSPEC_FILES})
++		get_filename_component(metadata_name "${metadata_file}" NAME)
++		list(FIND metadata_names "${metadata_name}" metadata_index)
++		if(NOT metadata_index EQUAL -1)
++			message(FATAL_ERROR "Duplicate Sleigh metadata filename: ${metadata_name}")
++		endif()
++		list(APPEND metadata_names "${metadata_name}")
++	endforeach()
++
++	set(sla_names "")
++	foreach(slaspec_file ${SLASPEC_FILES})
++		get_filename_component(sla_name "${slaspec_file}" NAME_WE)
++		list(FIND sla_names "${sla_name}" sla_index)
++		if(NOT sla_index EQUAL -1)
++			message(FATAL_ERROR "Duplicate generated Sleigh filename: ${sla_name}.sla")
++		endif()
++		list(APPEND sla_names "${sla_name}")
++	endforeach()
+ 	set(SLAFILES "")
+*** End Patch
