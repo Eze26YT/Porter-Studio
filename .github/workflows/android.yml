@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build bundled PORTER STUDIO APK
 
 on:
   push:
@@ -13,17 +13,53 @@ permissions:
   contents: read
 
 jobs:
+  build-rizin:
+    name: Build pinned Rizin + Ghidra runtime
+    uses: ./.github/workflows/rz-ghidra-linux-arm64.yml
+
   build:
-    name: Build PORTER STUDIO
+    name: Bundle Debian + Rizin/Ghidra into PORTER STUDIO
+    needs: build-rizin
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Download pinned Debian 13 ARM64 rootfs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/porter-bundled
+          ROOTFS_URL="https://images.linuxcontainers.org/images/debian/trixie/arm64/default/20261118_05%3A24/rootfs.tar.xz"
+          ROOTFS_SHA256="a9ae0ee8503cfa8787d21d35892ec3f74f1c457f570367d92ba090e8f263628c"
+          curl --fail --location --retry 3 --retry-all-errors "$ROOTFS_URL" -o app/src/main/assets/porter-bundled/debian-trixie-arm64-rootfs.tar.xz
+          echo "$ROOTFS_SHA256  app/src/main/assets/porter-bundled/debian-trixie-arm64-rootfs.tar.xz" | sha256sum --check
+          test "$(stat -c%s app/src/main/assets/porter-bundled/debian-trixie-arm64-rootfs.tar.xz)" -gt 10000000
+
+      - name: Download Rizin + Ghidra ARM64 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: rz-ghidra-linux-aarch64-rizin-0.9.1
+          path: ${{ runner.temp }}/porter-rizin-ghidra
+
+      - name: Package Rizin + Ghidra as a verified bundled asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "${{ runner.temp }}/porter-rizin-ghidra/BUILD-INFO.txt"
+          mkdir -p app/src/main/assets/porter-bundled
+          tar -C "${{ runner.temp }}/porter-rizin-ghidra" -cJf app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.tar.xz .
+          sha256sum app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.tar.xz | awk '{print $1}' > app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.sha256
+          test -s app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.tar.xz
+          du -h app/src/main/assets/porter-bundled/*
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Locate Android SDK tools and accept licenses
         shell: bash
         run: |
@@ -31,41 +67,49 @@ jobs:
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
           if [ -z "$SDKMANAGER" ]; then
             echo "sdkmanager was not found under $SDK_ROOT/cmdline-tools"
-            find "$SDK_ROOT" -maxdepth 4 -type f -name sdkmanager 2>/dev/null || true
             exit 1
           fi
-          echo "Using Android SDK: $SDK_ROOT"
-          echo "Using sdkmanager: $SDKMANAGER"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           set +e
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           SDKMANAGER_STATUS=${PIPESTATUS[1]}
           set -e
-          if [ "$SDKMANAGER_STATUS" -ne 0 ]; then
-            echo "sdkmanager license acceptance failed with exit code $SDKMANAGER_STATUS"
-            exit "$SDKMANAGER_STATUS"
-          fi
+          if [ "$SDKMANAGER_STATUS" -ne 0 ]; then exit "$SDKMANAGER_STATUS"; fi
+
       - name: Install Android NDK and CMake
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "ndk;27.2.12479018" "cmake;3.22.1"
+
       - name: Build PRoot ARM64 for Android/Bionic
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           ANDROID_NDK_HOME="$SDK_ROOT/ndk/27.2.12479018" ANDROID_API_LEVEL=29 bash scripts/build-proot-android.sh
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+
+      - name: Build complete bundled debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+
+      - name: Verify bundled assets are inside APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -E 'assets/porter-bundled/(debian-trixie-arm64-rootfs.tar.xz|rizin-ghidra-linux-arm64.tar.xz|rizin-ghidra-linux-arm64.sha256)'
+          ls -lh "$APK"
+
+      - name: Upload complete APK
         uses: actions/upload-artifact@v4
         with:
-          name: PORTER-STUDIO-debug-apk
+          name: PORTER-STUDIO-bundled-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
