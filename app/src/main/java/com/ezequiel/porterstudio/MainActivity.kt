@@ -139,6 +139,11 @@ class MainActivity : Activity() {
             setOnClickListener { LocalEngineManagerDialog.show(this@MainActivity) }
         }
         content.addView(localEnginesButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val importRizinButton = Button(this).apply {
+            text = "IMPORTAR MOTOR RIZIN + GHIDRA (ZIP)"
+            setOnClickListener { openRizinPackagePicker() }
+        }
+        content.addView(importRizinButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         elfButton = Button(this).apply { text = "INSPECTOR ELF / LINUX"; setOnClickListener { openElfPicker() } }
         content.addView(elfButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         qemuButton = Button(this).apply { text = "QEMU · PERFIL DE EMULACIÓN"; setOnClickListener { openQemuPicker() } }
@@ -237,6 +242,15 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_FILE)
     }
 
+    private fun openRizinPackagePicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_RIZIN_PACKAGE)
+    }
+
     @Deprecated("Using the platform result callback for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -267,6 +281,37 @@ class MainActivity : Activity() {
                             else -> e.message ?: "Error desconocido durante la extracción."
                         }
                         runOnUiThread { report.text = "EXTRACCIÓN FALLIDA\\n\\n$message\\n\\nArchivo: $archiveName"; extractButton.isEnabled = true }
+                    }
+                }.start()
+            }
+        } else if (requestCode == REQUEST_RIZIN_PACKAGE && resultCode == RESULT_OK) {
+            data?.data?.let { uri ->
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+                val packageName = queryName(uri)
+                report.text = "IMPORTANDO RIZIN + GHIDRA…\\n\\nArchivo: $packageName\\nPrimero se verificará el SHA-256 oficial. Después se extraerá en una carpeta nueva dentro de Debian. No cierres Porter Studio."
+                Thread {
+                    try {
+                        val result = RizinGhidraPackageImporter.import(contentResolver, uri, filesDir)
+                        val message = buildString {
+                            appendLine("MOTOR RIZIN + GHIDRA IMPORTADO CORRECTAMENTE")
+                            appendLine()
+                            appendLine("SHA-256 oficial: VERIFICADO")
+                            appendLine("Archivos extraídos: ${result.extractedFiles}")
+                            appendLine("Datos extraídos: ${formatSize(result.extractedBytes)}")
+                            appendLine()
+                            appendLine("Instalado dentro de Debian:")
+                            appendLine(result.installedPath)
+                            appendLine()
+                            appendLine("ZIP original conservado:")
+                            appendLine(result.archivePath)
+                            appendLine()
+                            append("Siguiente paso: probar run-rizin.sh desde la terminal Debian.")
+                        }
+                        runOnUiThread { report.text = message }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            report.text = "IMPORTACIÓN NO COMPLETADA\\n\\n${error.javaClass.simpleName}: ${error.message ?: "Error desconocido"}\\n\\nNo se sobrescribió ninguna versión existente. El ZIP seleccionado permanece en Descargas y la copia privada se conserva para diagnóstico."
+                        }
                     }
                 }.start()
             }
@@ -761,7 +806,7 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    companion object { private const val REQUEST_FILE = 4102; private const val REQUEST_ARCHIVE = 4103; private const val REQUEST_OUTPUT = 4104; private const val REQUEST_ELF = 4105; private const val REQUEST_QEMU = 4106 }
+    companion object { private const val REQUEST_FILE = 4102; private const val REQUEST_ARCHIVE = 4103; private const val REQUEST_OUTPUT = 4104; private const val REQUEST_ELF = 4105; private const val REQUEST_QEMU = 4106; private const val REQUEST_RIZIN_PACKAGE = 4107 }
 }
 
 private data class AnalysisResult(
