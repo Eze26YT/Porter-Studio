@@ -155,10 +155,35 @@ class RizinGhidraActivity : Activity() {
                 check(jobDir.mkdirs()) { "No se pudo crear un directorio privado de trabajo." }
                 val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "input.elf" }
                 val target = File(jobDir, safeName)
-                contentResolver.openInputStream(uri)?.use { input ->
-                    target.outputStream().use { outputStream -> input.copyTo(outputStream) }
-                } ?: throw IllegalStateException("Android no permitió leer el archivo seleccionado.")
-                if (!target.isFile || target.length() == 0L) throw IllegalStateException("El archivo está vacío o no se pudo copiar.")
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Android no permitió leer el archivo seleccionado.")
+                input.use { source ->
+                    val header = ByteArray(4)
+                    var headerRead = 0
+                    while (headerRead < header.size) {
+                        val count = source.read(header, headerRead, header.size - headerRead)
+                        if (count <= 0) break
+                        headerRead += count
+                    }
+                    require(headerRead == 4 && header.contentEquals(byteArrayOf(0x7f, 0x45, 0x4c, 0x46))) {
+                        "El archivo seleccionado no tiene una cabecera ELF válida."
+                    }
+                    target.outputStream().use { outputStream ->
+                        outputStream.write(header)
+                        val buffer = ByteArray(64 * 1024)
+                        var total = header.size.toLong()
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 512L * 1024L * 1024L) {
+                                "El ejecutable supera el límite inicial de 512 MiB."
+                            }
+                            outputStream.write(buffer, 0, count)
+                        }
+                    }
+                }
+                if (!target.isFile || target.length() <= 4L) throw IllegalStateException("El archivo está vacío o incompleto.")
                 runOnUiThread {
                     selectedBinary = target
                     selectedDisplayName = displayName
