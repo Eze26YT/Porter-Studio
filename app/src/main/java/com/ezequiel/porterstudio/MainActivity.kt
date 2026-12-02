@@ -48,6 +48,27 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
+        prepareBundledRuntime()
+    }
+
+    private fun prepareBundledRuntime() {
+        report.text = "PREPARANDO PORTER STUDIO\\n\\nDebian 13, PRoot, Rizin y Ghidra vienen incluidos en esta compilación. La primera preparación puede tardar varios minutos. No cierres la aplicación."
+        Thread {
+            try {
+                val summary = BundledRuntimeBootstrap.install(this) { message ->
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) report.text = "PREPARANDO ENTORNO INTEGRADO\\n\\n$message"
+                    }
+                }
+                runOnUiThread { if (!isFinishing && !isDestroyed) report.text = summary }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        report.text = "NO SE PUDO PREPARAR EL ENTORNO INTEGRADO\\n\\n${error.message ?: error.javaClass.simpleName}\\n\\nNo se sobrescribieron instalaciones ni proyectos existentes. Liberá espacio y volvé a abrir Porter Studio para reintentar."
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun buildScreen() {
@@ -99,32 +120,8 @@ class MainActivity : Activity() {
         content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val backendButton = Button(this).apply { text = "MOTORES Y CAPACIDADES"; setOnClickListener { showEngineStatus() } }
         content.addView(backendButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val nativeProbeButton = Button(this).apply {
-            text = "PROBAR MOTOR NATIVO ARM64"
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, NativeRuntimeProbeActivity::class.java))
-            }
-        }
-        content.addView(nativeProbeButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val linuxButton = Button(this).apply { text = "ENTORNO LINUX PRIVADO"; setOnClickListener { showLinuxEnvironmentStatus() } }
         content.addView(linuxButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val debianButton = Button(this).apply {
-            text = "INSTALAR ENTORNO DEBIAN ARM64"
-            setOnClickListener {
-                try {
-                    startActivity(Intent(this@MainActivity, DebianRootfsDownloadActivity::class.java))
-                } catch (error: Exception) {
-                    val diagnostic = error.stackTraceToString()
-                    try { java.io.File(filesDir, "porter-startup-error.txt").writeText(diagnostic) } catch (_: Exception) { }
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("No se pudo abrir Debian")
-                        .setMessage((error.message ?: error.javaClass.simpleName) + "\n\nDiagnóstico guardado en archivos privados de Porter Studio.")
-                        .setPositiveButton("OK", null)
-                        .show()
-                }
-            }
-        }
-        content.addView(debianButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val debianTerminalButton = Button(this).apply {
             text = "TERMINAL DEBIAN · PROOT"
             setOnClickListener {
@@ -132,18 +129,6 @@ class MainActivity : Activity() {
             }
         }
         content.addView(debianTerminalButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
-        content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val localEnginesButton = Button(this).apply {
-            text = "ADMINISTRADOR DE MOTORES LOCALES"
-            setOnClickListener { LocalEngineManagerDialog.show(this@MainActivity) }
-        }
-        content.addView(localEnginesButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val importRizinButton = Button(this).apply {
-            text = "IMPORTAR MOTOR RIZIN + GHIDRA (ZIP)"
-            setOnClickListener { openRizinPackagePicker() }
-        }
-        content.addView(importRizinButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         val rizinGhidraButton = Button(this).apply {
             text = "INGENIERÍA INVERSA · RIZIN + GHIDRA"
             setOnClickListener {
@@ -207,7 +192,7 @@ class MainActivity : Activity() {
         val details = if (installed) {
             "Estado: DEBIAN ARM64 INSTALADO Y ESTRUCTURA PRESENTE.\n\n" + marker.readText()
         } else {
-            "Estado: Debian todavía no está instalado. La carpeta privada está preparada; abre INSTALAR ENTORNO DEBIAN ARM64 para continuar."
+            "Estado: Debian todavía no está instalado. La carpeta privada está preparada; abre Porter Studio y deja que termine la preparación automática."
         }
         AlertDialog.Builder(this)
             .setTitle("ENTORNO LINUX · ESTADO")
