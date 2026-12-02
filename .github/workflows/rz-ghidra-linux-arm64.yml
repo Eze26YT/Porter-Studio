@@ -1,17 +1,6 @@
 name: rz-ghidra Linux ARM64 build
 
 "on":
-  push:
-    branches:
-      - feature/porting-orchestrator-foundation
-    paths:
-      - "tools/rz-ghidra/**"
-      - ".github/workflows/rz-ghidra-build.yml"
-      - ".github/workflows/rz-ghidra-linux-arm64.yml"
-  pull_request:
-    paths:
-      - "tools/rz-ghidra/**"
-      - ".github/workflows/rz-ghidra-build.yml"
   workflow_dispatch:
   workflow_call:
 permissions:
