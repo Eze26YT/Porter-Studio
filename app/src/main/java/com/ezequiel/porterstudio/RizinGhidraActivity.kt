@@ -27,6 +27,9 @@ class RizinGhidraActivity : Activity() {
     private lateinit var analyzeButton: Button
     private lateinit var disassembleButton: Button
     private lateinit var decompileButton: Button
+    private lateinit var resultSummary: TextView
+    private val resultTabs = mutableMapOf<EngineAction, Button>()
+    private val results = mutableMapOf<EngineAction, String>()
     private var selectedBinary: File? = null
     private var selectedDisplayName: String = ""
 
@@ -102,6 +105,12 @@ class RizinGhidraActivity : Activity() {
         analyzeButton = makeActionButton("ANALIZAR ELF · FUNCIONES") { runEngine(EngineAction.ANALYZE) }
         disassembleButton = makeActionButton("DESENSAMBLAR ENTRY0") { runEngine(EngineAction.DISASSEMBLE) }
         decompileButton = makeActionButton("DESCOMPILAR ENTRY0 · GHIDRA") { runEngine(EngineAction.DECOMPILE) }
+        resultSummary = TextView(this).apply {
+            text = "RESULTADOS\nAún no hay operaciones ejecutadas."
+            textSize = 12f
+            setTextColor(0xFF55D6BE.toInt())
+            setPadding(dp(4), dp(10), dp(4), dp(6))
+        }
         setBusy(false)
         output = TextView(this).apply {
             text = "Selecciona un ejecutable ELF para comenzar.\n\nEl archivo se copiará a un directorio privado de Debian. El original seleccionado no se modifica."
@@ -121,12 +130,68 @@ class RizinGhidraActivity : Activity() {
         root.addView(analyzeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
         root.addView(disassembleButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
         root.addView(decompileButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(12) })
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        addResultTab(tabs, EngineAction.ANALYZE, "FUNCIONES")
+        addResultTab(tabs, EngineAction.DISASSEMBLE, "ASM")
+        addResultTab(tabs, EngineAction.DECOMPILE, "GHIDRA")
+        root.addView(tabs, LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(resultSummary, LinearLayout.LayoutParams(-1, -2))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
         setContentView(root)
     }
 
     private fun makeActionButton(label: String, action: () -> Unit): Button =
         Button(this).apply { text = label; setOnClickListener { action() } }
+
+    private fun addResultTab(parent: LinearLayout, action: EngineAction, label: String) {
+        val tab = Button(this).apply {
+            text = label
+            isEnabled = false
+            textSize = 10f
+            setPadding(dp(2), 0, dp(2), 0)
+            setOnClickListener { showResult(action) }
+        }
+        resultTabs[action] = tab
+        parent.addView(tab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
+    }
+
+    private fun showResult(action: EngineAction) {
+        val raw = results[action] ?: return
+        val lines = raw.lines()
+        val preview = lines.take(MAX_PREVIEW_LINES).joinToString("\n")
+        val clipped = lines.size > MAX_PREVIEW_LINES || raw.length > MAX_PREVIEW_CHARS
+        val safePreview = if (preview.length > MAX_PREVIEW_CHARS) preview.take(MAX_PREVIEW_CHARS) else preview
+        val title = when (action) {
+            EngineAction.ANALYZE -> "FUNCIONES Y DATOS ELF"
+            EngineAction.DISASSEMBLE -> "DESENSAMBLADO · ENTRY0"
+            EngineAction.DECOMPILE -> "PSEUDOCÓDIGO · GHIDRA"
+        }
+        output.text = "$title\nARCHIVO: $selectedDisplayName\nLíneas recibidas: ${lines.size}" +
+            (if (clipped) "\nVista resumida: se muestran las primeras $MAX_PREVIEW_LINES líneas. El resultado completo permanece guardado durante esta sesión." else "") +
+            "\n\n" + safePreview
+        resultTabs[action]?.isEnabled = true
+    }
+
+    private fun updateResultSummary() {
+        val labels = listOf(
+            EngineAction.ANALYZE to "Funciones",
+            EngineAction.DISASSEMBLE to "Desensamblado",
+            EngineAction.DECOMPILE to "Ghidra"
+        )
+        resultSummary.text = buildString {
+            append("ESTADO DE RESULTADOS\n")
+            for ((action, label) in labels) {
+                val raw = results[action]
+                append(label).append(": ")
+                append(if (raw == null) "Pendiente" else "${raw.lines().size} líneas recibidas")
+                appendLine()
+            }
+            append("Toca una pestaña para consultar cada resultado.")
+        }
+    }
 
     private fun setBusy(busy: Boolean) {
         if (::chooseButton.isInitialized) chooseButton.isEnabled = !busy
@@ -323,7 +388,10 @@ class RizinGhidraActivity : Activity() {
                 "PORTER_RIZIN_EXECUTION_ERROR\n${error.javaClass.simpleName}: ${error.message}"
             }
             runOnUiThread {
-                output.text = "OPERACIÓN: ${action.name}\nARCHIVO: $selectedDisplayName\n\n$result"
+                results[action] = result
+                updateResultSummary()
+                resultTabs[action]?.isEnabled = true
+                showResult(action)
                 setBusy(false)
             }
         }.start()
@@ -352,5 +420,9 @@ class RizinGhidraActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    companion object { private const val REQUEST_BINARY = 4201 }
+    companion object {
+        private const val REQUEST_BINARY = 4201
+        private const val MAX_PREVIEW_LINES = 120
+        private const val MAX_PREVIEW_CHARS = 18000
+    }
 }
