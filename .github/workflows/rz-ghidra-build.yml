@@ -61,7 +61,7 @@ jobs:
           echo "${{ runner.temp }}/build-venv/bin" >> "$GITHUB_PATH"
           "${{ runner.temp }}/build-venv/bin/python" -m pip install --upgrade pip
           "${{ runner.temp }}/build-venv/bin/pip" install meson==1.7.0
-          meson --version
+          "${{ runner.temp }}/build-venv/bin/meson" --version
           ninja --version
 
       - name: Clone and verify Rizin 0.9.1
