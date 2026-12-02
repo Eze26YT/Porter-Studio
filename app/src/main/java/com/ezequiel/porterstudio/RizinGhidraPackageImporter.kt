@@ -1,6 +1,7 @@
 package com.ezequiel.porterstudio
 
 import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import android.system.Os
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
@@ -106,6 +107,82 @@ internal object RizinGhidraPackageImporter {
             }
         } catch (error: Exception) {
             // Keep the downloaded ZIP for diagnosis/retry; never delete user data.
+            throw error
+        }
+    }
+
+    /** Installs the signed-APK bundled engine without asking the user to import a ZIP. */
+    fun importBundled(context: Context): ImportReport {
+        val appFilesDirectory = context.filesDir
+        val rootfs = File(appFilesDirectory, "porter-linux/rootfs")
+        require(File(rootfs, "etc/os-release").isFile) {
+            "Debian no está preparado; no se instalará Rizin/Ghidra fuera de su entorno."
+        }
+        val downloads = File(appFilesDirectory, "porter-linux/downloads")
+        require(downloads.isDirectory || downloads.mkdirs()) {
+            "No se pudo preparar el almacenamiento privado."
+        }
+        val archive = File(downloads, "bundled-rizin-ghidra-linux-arm64.zip")
+        val expectedHash = context.assets.open("porter-bundled/rizin-ghidra-linux-arm64.sha256")
+            .bufferedReader(Charsets.UTF_8).use { it.readText().trim().lowercase() }
+        require(expectedHash.matches(Regex("^[a-f0-9]{64}$"))) {
+            "El manifiesto SHA-256 del motor integrado no es válido."
+        }
+        if (!archive.isFile) {
+            val temporary = File(downloads, "bundled-rizin-ghidra-linux-arm64.zip.part")
+            require(!temporary.exists()) {
+                "Existe una copia temporal anterior del motor; se conserva para diagnóstico."
+            }
+            context.assets.open("porter-bundled/rizin-ghidra-linux-arm64.zip").use { input ->
+                FileOutputStream(temporary).use { output ->
+                    input.copyTo(output)
+                    output.fd.sync()
+                }
+            }
+            require(temporary.renameTo(archive)) {
+                "No se pudo guardar el motor integrado en el almacenamiento privado."
+            }
+        }
+        require(archive.length() in 1..MAX_ARCHIVE_BYTES) {
+            "El paquete integrado Rizin/Ghidra tiene un tamaño inesperado."
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(archive).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+        require(actualHash == expectedHash) {
+            "El motor integrado no superó la comprobación SHA-256. No se modificó Debian."
+        }
+
+        val engineRoot = File(rootfs, "opt/porter-engines/rizin-ghidra")
+        require(engineRoot.isDirectory || engineRoot.mkdirs()) {
+            "No se pudo preparar /opt/porter-engines dentro de Debian."
+        }
+        val target = File(engineRoot, ENGINE_VERSION)
+        if (target.exists()) {
+            validatePackage(target)
+            return ImportReport(archive.absolutePath, target.absolutePath, 0, 0L, actualHash)
+        }
+        val staging = File(engineRoot, ".$ENGINE_VERSION.bundled-installing")
+        require(!staging.exists()) {
+            "Hay una instalación temporal previa del motor; se conserva intacta."
+        }
+        require(staging.mkdirs()) { "No se pudo crear el área temporal del motor." }
+        try {
+            val extracted = extractVerifiedArchive(archive, staging)
+            validatePackage(staging)
+            require(staging.renameTo(target)) {
+                "No se pudo activar Rizin/Ghidra. Debian y cualquier versión previa permanecen intactos."
+            }
+            return ImportReport(archive.absolutePath, target.absolutePath, extracted.first, extracted.second, actualHash)
+        } catch (error: Exception) {
+            staging.deleteRecursively()
             throw error
         }
     }
