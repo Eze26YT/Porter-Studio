@@ -12,6 +12,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Spinner
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import org.json.JSONArray
 import java.io.File
 import java.util.UUID
 
@@ -28,6 +32,10 @@ class RizinGhidraActivity : Activity() {
     private lateinit var disassembleButton: Button
     private lateinit var decompileButton: Button
     private lateinit var resultSummary: TextView
+    private lateinit var functionSpinner: Spinner
+    private lateinit var functionLabel: TextView
+    private val functions = mutableListOf<FunctionEntry>()
+    private var selectedFunction: FunctionEntry? = null
     private val resultTabs = mutableMapOf<EngineAction, Button>()
     private val results = mutableMapOf<EngineAction, String>()
     private var selectedBinary: File? = null
@@ -102,9 +110,28 @@ class RizinGhidraActivity : Activity() {
             text = "USAR EJECUTABLE RIZIN INSTALADO"
             setOnClickListener { prepareBundledRizin() }
         }
-        analyzeButton = makeActionButton("ANALIZAR ELF · FUNCIONES") { runEngine(EngineAction.ANALYZE) }
-        disassembleButton = makeActionButton("DESENSAMBLAR ENTRY0") { runEngine(EngineAction.DISASSEMBLE) }
-        decompileButton = makeActionButton("DESCOMPILAR ENTRY0 · GHIDRA") { runEngine(EngineAction.DECOMPILE) }
+        analyzeButton = makeActionButton("ANALIZAR ELF · LISTAR FUNCIONES") { runEngine(EngineAction.ANALYZE) }
+        functionLabel = TextView(this).apply {
+            text = "FUNCIÓN SELECCIONADA: analiza primero el ejecutable"
+            textSize = 12f
+            setTextColor(0xFF55D6BE.toInt())
+            setPadding(dp(4), dp(10), dp(4), dp(4))
+        }
+        functionSpinner = Spinner(this).apply {
+            isEnabled = false
+            setBackgroundColor(0xFF1B2935.toInt())
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) { selectedFunction = null }
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    selectedFunction = functions.getOrNull(position)
+                    val fn = selectedFunction
+                    functionLabel.text = if (fn == null) "FUNCIÓN SELECCIONADA: ninguna" else
+                        "FUNCIÓN: ${fn.name} · 0x${fn.offset.toString(16).uppercase()} · ${fn.size} bytes"
+                }
+            }
+        }
+        disassembleButton = makeActionButton("DESENSAMBLAR FUNCIÓN SELECCIONADA") { runEngine(EngineAction.DISASSEMBLE) }
+        decompileButton = makeActionButton("DESCOMPILAR FUNCIÓN · GHIDRA") { runEngine(EngineAction.DECOMPILE) }
         resultSummary = TextView(this).apply {
             text = "RESULTADOS\nAún no hay operaciones ejecutadas."
             textSize = 12f
@@ -128,6 +155,8 @@ class RizinGhidraActivity : Activity() {
         root.addView(chooseButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
         root.addView(useRizinButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
         root.addView(analyzeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
+        root.addView(functionLabel, LinearLayout.LayoutParams(-1, -2))
+        root.addView(functionSpinner, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(4) })
         root.addView(disassembleButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
         root.addView(decompileButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
         val tabs = LinearLayout(this).apply {
@@ -166,8 +195,8 @@ class RizinGhidraActivity : Activity() {
         val safePreview = if (preview.length > MAX_PREVIEW_CHARS) preview.take(MAX_PREVIEW_CHARS) else preview
         val title = when (action) {
             EngineAction.ANALYZE -> "FUNCIONES Y DATOS ELF"
-            EngineAction.DISASSEMBLE -> "DESENSAMBLADO · ENTRY0"
-            EngineAction.DECOMPILE -> "PSEUDOCÓDIGO · GHIDRA"
+            EngineAction.DISASSEMBLE -> "DESENSAMBLADO · ${selectedFunction?.name ?: "FUNCIÓN"}"
+            EngineAction.DECOMPILE -> "PSEUDOCÓDIGO · ${selectedFunction?.name ?: "GHIDRA"}"
         }
         output.text = "$title\nARCHIVO: $selectedDisplayName\nLíneas recibidas: ${lines.size}" +
             (if (clipped) "\nVista resumida: se muestran las primeras $MAX_PREVIEW_LINES líneas. El resultado completo permanece guardado durante esta sesión." else "") +
@@ -333,6 +362,43 @@ class RizinGhidraActivity : Activity() {
         }.start()
     }
 
+    private data class FunctionEntry(val offset: Long, val name: String, val size: Long)
+
+    private fun populateFunctions(raw: String) {
+        functions.clear()
+        selectedFunction = null
+        val start = raw.indexOf('[')
+        val end = raw.lastIndexOf(']')
+        if (start >= 0 && end > start) {
+            try {
+                val array = JSONArray(raw.substring(start, end + 1))
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val value = item.opt("offset")
+                    val offset = when (value) {
+                        is Number -> value.toLong()
+                        is String -> try { if (value.startsWith("0x", true)) value.substring(2).toLong(16) else value.toLong() } catch (_: Exception) { -1L }
+                        else -> -1L
+                    }
+                    if (offset < 0) continue
+                    val name = item.optString("name", "func_${offset.toString(16)}").ifBlank { "func_${offset.toString(16)}" }
+                    val size = item.optLong("size", 0L)
+                    functions.add(FunctionEntry(offset, name, size))
+                }
+            } catch (_: Exception) { }
+        }
+        functions.sortBy { it.offset }
+        val entryIndex = functions.indexOfFirst { it.name == "entry0" }.let { if (it >= 0) it else 0 }
+        val labels = functions.map { fn -> "${fn.name}  ·  0x${fn.offset.toString(16).uppercase()}  ·  ${fn.size} B" }
+        functionSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        functionSpinner.isEnabled = functions.isNotEmpty()
+        if (functions.isNotEmpty()) functionSpinner.setSelection(entryIndex)
+        functionLabel.text = if (functions.isEmpty()) "No se pudieron interpretar funciones. Revisa la salida de Rizin." else
+            "FUNCIONES DETECTADAS: ${functions.size} · selecciona una para analizarla"
+    }
+
     private enum class EngineAction { ANALYZE, DISASSEMBLE, DECOMPILE }
 
     private fun runEngine(action: EngineAction) {
@@ -358,10 +424,16 @@ class RizinGhidraActivity : Activity() {
             EngineAction.DISASSEMBLE -> "disassemble.sh"
             EngineAction.DECOMPILE -> "decompile.sh"
         })
+        val targetFunction = selectedFunction
+        if (action != EngineAction.ANALYZE && targetFunction == null) {
+            output.text = "PRIMERO ANALIZA EL EJECUTABLE\n\nSelecciona una función detectada antes de desensamblarla o descompilarla."
+            return
+        }
+        val targetAddress = targetFunction?.let { "0x${it.offset.toString(16)}" }
         val rizinCommand = when (action) {
-            EngineAction.ANALYZE -> "iI; afl"
-            EngineAction.DISASSEMBLE -> "s entry0; pdf"
-            EngineAction.DECOMPILE -> "s entry0; pdg"
+            EngineAction.ANALYZE -> "aflj"
+            EngineAction.DISASSEMBLE -> "s ${targetAddress}; pdf"
+            EngineAction.DECOMPILE -> "s ${targetAddress}; pdg"
         }
         try {
             val scriptText = "#!/bin/sh\nset -eu\nexec '$engine/run-rizin.sh' -q -A -c '$rizinCommand' '$guestBinary'\n"
@@ -373,9 +445,9 @@ class RizinGhidraActivity : Activity() {
         }
         setBusy(true)
         output.text = when (action) {
-            EngineAction.ANALYZE -> "ANALIZANDO CON RIZIN…\n\nSe están identificando cabeceras, arquitectura y funciones."
-            EngineAction.DISASSEMBLE -> "DESENSAMBLANDO ENTRY0…\n\nSe está solicitando el código de máquina desensamblado."
-            EngineAction.DECOMPILE -> "DESCOMPILANDO ENTRY0 CON GHIDRA…\n\nLa operación se ejecuta dentro de Debian/PRoot."
+            EngineAction.ANALYZE -> "ANALIZANDO FUNCIONES CON RIZIN…\n\nSe está generando el inventario de funciones del ejecutable."
+            EngineAction.DISASSEMBLE -> "DESENSAMBLANDO ${targetFunction?.name}…\n\nSe está solicitando el código de máquina de la función seleccionada."
+            EngineAction.DECOMPILE -> "DESCOMPILANDO ${targetFunction?.name} CON GHIDRA…\n\nLa operación se ejecuta dentro de Debian/PRoot."
         }
         Thread {
             val result = try {
@@ -389,6 +461,7 @@ class RizinGhidraActivity : Activity() {
             }
             runOnUiThread {
                 results[action] = result
+                if (action == EngineAction.ANALYZE) populateFunctions(result)
                 updateResultSummary()
                 resultTabs[action]?.isEnabled = true
                 showResult(action)
