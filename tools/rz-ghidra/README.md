@@ -5,6 +5,7 @@ source tree. It does not modify Ghidra's decompiler or Sleigh language loader.
 
 ## Pinned source
 
+- Rizin tag: `v0.9.1`, commit `c3a90e9226d977f58f4e9c75f78fa6b07afe13c7`
 - rz-ghidra tag: `v0.9.0` (compatible with Rizin 0.9.x)
 - Ghidra submodule commit: `3e5d774389b3c4ff1c089ddf822f071c10f548a8`
 - Patch targets: `ghidra/CMakeLists.txt` and `src/RizinScope.cpp`
@@ -37,13 +38,27 @@ applies cleanly, applies it, and verifies both modified source locations.
 It prints the resulting source directory. It refuses to overwrite a directory
 provided through `RZ_GHIDRA_WORK_DIR`.
 
-A separate GitHub Actions workflow
-(`.github/workflows/rz-ghidra-patch.yml`) runs this patch-application check
-for relevant pushes and pull requests, and can also be started manually.
+The lightweight GitHub Actions workflow
+(`.github/workflows/rz-ghidra-patch.yml`) checks patch applicability without
+performing a full native build.
 
-This is source preparation and patch validation only. It does not build
-Rizin, compile `core_ghidra`, package a native Android library, or connect
-the plugin to the Android app yet.
+## Native Linux build workflow
+
+The separate workflow
+(`.github/workflows/rz-ghidra-build.yml`) performs a full native Linux build:
+
+1. Builds and installs the shared Rizin 0.9.1 SDK from its pinned commit.
+2. Applies the Porter patch to rz-ghidra v0.9.0 and fetches the pinned Ghidra
+   submodule and its nested submodules.
+3. Compiles the selected Sleigh language specifications and `core_ghidra`.
+4. Installs the plugin and language catalog into a staging directory.
+5. Checks shared-library dependencies and loads the plugin in the Rizin CLI.
+6. Uploads the staged result as a GitHub Actions artifact for 14 days.
+
+The artifact is explicitly **Linux x86-64**, because the workflow uses
+`ubuntu-24.04`. It is a CI build and load test, not an Android ARM64 binary.
+The workflow runs for relevant pushes and pull requests and can also be
+started manually.
 
 ## Suggested configure options
 
@@ -63,7 +78,9 @@ cmake -S . -B build \
   plugins; it does not remove the Sleigh implementation used internally by
   `core_ghidra`.
 - `BUILD_SLASPECS=ON` remains required for the selected language catalog.
-- This patch only narrows the architecture catalog. It does not solve the
-  separate requirement to build Rizin as a shared library/SDK compatible with
-  the Android plugin ABI.
-- Adding the patch does not compile or install anything on the device.
+- The Linux workflow proves that the pinned source can be built and loaded on
+  Linux x86-64. It does not solve the separate requirement to build Rizin and
+  the plugin for the Android ARM64 ABI or connect the plugin to the Android app.
+- The workflow does not build the standalone Ghidra Headless worker image used
+  by the separate backend runner.
+- Running the workflow does not compile or install anything on the device.
