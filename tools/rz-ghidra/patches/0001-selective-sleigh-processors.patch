@@ -1,7 +1,7 @@
 diff --git a/ghidra/CMakeLists.txt b/ghidra/CMakeLists.txt
 --- a/ghidra/CMakeLists.txt
 +++ b/ghidra/CMakeLists.txt
-@@ -257,5 +257,56 @@
+@@ -257,6 +257,57 @@
 -if(BUILD_SLASPECS)
 -	file(GLOB_RECURSE SLASPEC_FILES "ghidra/Ghidra/Processors/*.slaspec")
 -	file(GLOB_RECURSE CPEC_FILES "ghidra/Ghidra/Processors/*.cspec")
