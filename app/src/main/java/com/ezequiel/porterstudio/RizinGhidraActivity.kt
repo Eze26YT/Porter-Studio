@@ -1,0 +1,264 @@
+package com.ezequiel.porterstudio
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.io.File
+import java.util.UUID
+
+/**
+ * Runs the locally imported Rizin + Ghidra package inside the existing Debian/PRoot rootfs.
+ * Input binaries are copied into a unique app-private job directory under Debian's /root.
+ */
+class RizinGhidraActivity : Activity() {
+    private lateinit var selectedLabel: TextView
+    private lateinit var output: TextView
+    private lateinit var chooseButton: Button
+    private lateinit var analyzeButton: Button
+    private lateinit var disassembleButton: Button
+    private lateinit var decompileButton: Button
+    private var selectedBinary: File? = null
+    private var selectedDisplayName: String = ""
+
+    private external fun nativeRunCommand(
+        executablePath: String,
+        loaderPath: String,
+        rootfsPath: String,
+        tempPath: String,
+        commandPath: String,
+        commandArg: String?,
+        bindSystem: Boolean
+    ): String
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        try {
+            System.loadLibrary("porter_native_probe")
+        } catch (error: UnsatisfiedLinkError) {
+            showFatal("No se pudo cargar el ejecutor nativo de Porter Studio.\n\n${error.message}")
+            return
+        }
+        buildScreen()
+        val rootfs = File(filesDir, "porter-linux/rootfs")
+        if (!File(filesDir, "porter-linux/rootfs-installed.txt").isFile ||
+            !File(rootfs, "etc/os-release").isFile) {
+            setBusy(false)
+            output.text = "DEBIAN NO ESTÁ DISPONIBLE\n\nInstala o restaura Debian ARM64 desde Porter Studio. No se modificó ningún archivo."
+            chooseButton.isEnabled = false
+            return
+        }
+        val engine = File(rootfs, "opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64")
+        if (!File(engine, "run-rizin.sh").isFile ||
+            !File(engine, "rizin/bin/rizin").isFile ||
+            !File(engine, "lib/rizin/plugins/core_ghidra.so").isFile) {
+            output.text = "MOTOR RIZIN + GHIDRA NO ENCONTRADO\n\nImporta primero el paquete ARM64 desde la pantalla principal."
+            chooseButton.isEnabled = false
+        }
+    }
+
+    private fun buildScreen() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(22), dp(18), dp(18))
+            setBackgroundColor(0xFF101820.toInt())
+        }
+        val title = TextView(this).apply {
+            text = "INGENIERÍA INVERSA"
+            textSize = 23f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(-1)
+        }
+        val subtitle = TextView(this).apply {
+            text = "RIZIN 0.9.1 · GHIDRA · SLEIGH ARM64"
+            textSize = 12f
+            setTextColor(0xFF55D6BE.toInt())
+            setPadding(0, dp(5), 0, dp(14))
+        }
+        selectedLabel = TextView(this).apply {
+            text = "Ningún ejecutable seleccionado."
+            textSize = 13f
+            setTextColor(0xFFB7C7D3.toInt())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFF1B2935.toInt())
+        }
+        chooseButton = Button(this).apply {
+            text = "SELECCIONAR ELF"
+            setOnClickListener { openBinaryPicker() }
+        }
+        analyzeButton = makeActionButton("ANALIZAR ELF · FUNCIONES") { runEngine(EngineAction.ANALYZE) }
+        disassembleButton = makeActionButton("DESENSAMBLAR ENTRY0") { runEngine(EngineAction.DISASSEMBLE) }
+        decompileButton = makeActionButton("DESCOMPILAR ENTRY0 · GHIDRA") { runEngine(EngineAction.DECOMPILE) }
+        setBusy(false)
+        output = TextView(this).apply {
+            text = "Selecciona un ejecutable ELF para comenzar.\n\nEl archivo se copiará a un directorio privado de Debian. El original seleccionado no se modifica."
+            textSize = 12f
+            setTextColor(0xFFE7EEF4.toInt())
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFF17232D.toInt())
+        }
+        val scroll = ScrollView(this).apply { addView(output); isFillViewport = true }
+        root.addView(title)
+        root.addView(subtitle)
+        root.addView(selectedLabel, LinearLayout.LayoutParams(-1, -2))
+        root.addView(chooseButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        root.addView(analyzeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
+        root.addView(disassembleButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
+        root.addView(decompileButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(12) })
+        setContentView(root)
+    }
+
+    private fun makeActionButton(label: String, action: () -> Unit): Button =
+        Button(this).apply { text = label; setOnClickListener { action() } }
+
+    private fun setBusy(busy: Boolean) {
+        if (::chooseButton.isInitialized) chooseButton.isEnabled = !busy
+        if (::analyzeButton.isInitialized) analyzeButton.isEnabled = !busy && selectedBinary != null
+        if (::disassembleButton.isInitialized) disassembleButton.isEnabled = !busy && selectedBinary != null
+        if (::decompileButton.isInitialized) decompileButton.isEnabled = !busy && selectedBinary != null
+    }
+
+    private fun openBinaryPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_BINARY)
+    }
+
+    @Deprecated("Using the platform result callback for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_BINARY || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+        chooseButton.isEnabled = false
+        output.text = "COPIANDO EJECUTABLE A DEBIAN…"
+        Thread {
+            try {
+                val displayName = queryName(uri)
+                val rootfs = File(filesDir, "porter-linux/rootfs")
+                val jobId = UUID.randomUUID().toString().replace("-", "").take(16)
+                val jobDir = File(rootfs, "root/porter-studio-jobs/$jobId")
+                check(jobDir.mkdirs()) { "No se pudo crear un directorio privado de trabajo." }
+                val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "input.elf" }
+                val target = File(jobDir, safeName)
+                contentResolver.openInputStream(uri)?.use { input ->
+                    target.outputStream().use { outputStream -> input.copyTo(outputStream) }
+                } ?: throw IllegalStateException("Android no permitió leer el archivo seleccionado.")
+                if (!target.isFile || target.length() == 0L) throw IllegalStateException("El archivo está vacío o no se pudo copiar.")
+                runOnUiThread {
+                    selectedBinary = target
+                    selectedDisplayName = displayName
+                    selectedLabel.text = "Archivo: $displayName\nTamaño: ${formatSize(target.length())}\nCopia privada: /root/porter-studio-jobs/$jobId/$safeName"
+                    output.text = "ARCHIVO PREPARADO\n\n$displayName\n\nLa copia está dentro de Debian. El archivo original permanece intacto. Elige una operación."
+                    setBusy(false)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    output.text = "NO SE PUDO PREPARAR EL ARCHIVO\n\n${error.message ?: error.javaClass.simpleName}"
+                    chooseButton.isEnabled = true
+                    setBusy(false)
+                }
+            }
+        }.start()
+    }
+
+    private enum class EngineAction { ANALYZE, DISASSEMBLE, DECOMPILE }
+
+    private fun runEngine(action: EngineAction) {
+        val binary = selectedBinary ?: return
+        val rootfs = File(filesDir, "porter-linux/rootfs")
+        val nativeDir = File(applicationInfo.nativeLibraryDir)
+        val proot = File(nativeDir, "libporter_proot.so")
+        val loader = File(nativeDir, "libporter_proot_loader.so")
+        val temp = File(filesDir, "porter-linux/cache/proot-tmp")
+        if (!proot.isFile || !loader.isFile) {
+            output.text = "No se encontraron los componentes PRoot/loader de Porter Studio."
+            return
+        }
+        if (!temp.exists() && !temp.mkdirs()) {
+            output.text = "No se pudo preparar el directorio temporal de PRoot."
+            return
+        }
+        val jobDir = binary.parentFile ?: return
+        val engine = "/opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64"
+        val guestBinary = "/root/porter-studio-jobs/${jobDir.name}/${binary.name}"
+        val script = File(jobDir, when (action) {
+            EngineAction.ANALYZE -> "analyze.sh"
+            EngineAction.DISASSEMBLE -> "disassemble.sh"
+            EngineAction.DECOMPILE -> "decompile.sh"
+        })
+        val rizinCommand = when (action) {
+            EngineAction.ANALYZE -> "iI; afl"
+            EngineAction.DISASSEMBLE -> "s entry0; pdf"
+            EngineAction.DECOMPILE -> "s entry0; pdg"
+        }
+        try {
+            val scriptText = "#!/bin/sh\nset -eu\nexec '$engine/run-rizin.sh' -q -A -c '$rizinCommand' '$guestBinary'\n"
+            script.writeText(scriptText)
+            check(script.setExecutable(true, false)) { "No se pudo marcar el script de análisis como ejecutable." }
+        } catch (error: Exception) {
+            output.text = "NO SE PUDO PREPARAR EL COMANDO\n\n${error.message}"
+            return
+        }
+        setBusy(true)
+        output.text = when (action) {
+            EngineAction.ANALYZE -> "ANALIZANDO CON RIZIN…\n\nSe están identificando cabeceras, arquitectura y funciones."
+            EngineAction.DISASSEMBLE -> "DESENSAMBLANDO ENTRY0…\n\nSe está solicitando el código de máquina desensamblado."
+            EngineAction.DECOMPILE -> "DESCOMPILANDO ENTRY0 CON GHIDRA…\n\nLa operación se ejecuta dentro de Debian/PRoot."
+        }
+        Thread {
+            val result = try {
+                nativeRunCommand(
+                    proot.absolutePath, loader.absolutePath, rootfs.absolutePath,
+                    temp.absolutePath, "/root/porter-studio-jobs/${jobDir.name}/${script.name}",
+                    null, true
+                )
+            } catch (error: Exception) {
+                "PORTER_RIZIN_EXECUTION_ERROR\n${error.javaClass.simpleName}: ${error.message}"
+            }
+            runOnUiThread {
+                output.text = "OPERACIÓN: ${action.name}\nARCHIVO: $selectedDisplayName\n\n$result"
+                setBusy(false)
+            }
+        }.start()
+    }
+
+    private fun queryName(uri: Uri): String {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getString(0) ?: "input.elf"
+        }
+        return uri.lastPathSegment?.substringAfterLast('/') ?: "input.elf"
+    }
+
+    private fun formatSize(bytes: Long): String =
+        if (bytes < 1024) "$bytes bytes" else String.format(java.util.Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
+
+    private fun showFatal(message: String) {
+        val text = TextView(this).apply {
+            text = "INGENIERÍA INVERSA\n\n$message"
+            textSize = 15f
+            setTextColor(-1)
+            setPadding(dp(24), dp(36), dp(24), dp(24))
+            setBackgroundColor(0xFF101820.toInt())
+        }
+        setContentView(text)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object { private const val REQUEST_BINARY = 4201 }
+}
