@@ -155,6 +155,26 @@ jobs:
             'processors=AARCH64;ARM;x86;MIPS;RISCV;PowerPC;Dalvik;JVM' \
             'android_bionic_binary=false' > "$STAGE_DIR/BUILD-INFO.txt"
 
+      - name: Bundle Rizin runtime with the plugin
+        run: |
+          mkdir -p "$STAGE_DIR/rizin"
+          cp -a "$RIZIN_PREFIX/bin" "$STAGE_DIR/rizin/"
+          cp -a "$RIZIN_PREFIX/lib" "$STAGE_DIR/rizin/"
+          if [[ -d "$RIZIN_PREFIX/share" ]]; then
+            cp -a "$RIZIN_PREFIX/share" "$STAGE_DIR/rizin/"
+          fi
+          cat > "$STAGE_DIR/run-rizin.sh" <<'EOF'
+          #!/bin/sh
+          set -eu
+          ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+          export LD_LIBRARY_PATH="$ROOT/rizin/lib:$ROOT/rizin/lib/aarch64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export SLEIGHHOME="$ROOT/lib/rizin/plugins/rz_ghidra_sleigh"
+          exec "$ROOT/rizin/bin/rizin" -l "$ROOT/lib/rizin/plugins/core_ghidra.so" "$@"
+          EOF
+          chmod 755 "$STAGE_DIR/run-rizin.sh"
+          printf '%s\\n' 'runtime_bundle=rizin/bin+rizin/lib+rizin/share' >> "$STAGE_DIR/BUILD-INFO.txt"
+          test -x "$STAGE_DIR/rizin/bin/rizin"
+
       - name: Verify plugin dependencies and load it in Rizin
         run: |
           RIZIN_LIB="$(find "$RIZIN_PREFIX" -type f -name 'librz_core.so*' -print -quit)"
