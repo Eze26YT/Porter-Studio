@@ -23,6 +23,7 @@ class RizinGhidraActivity : Activity() {
     private lateinit var selectedLabel: TextView
     private lateinit var output: TextView
     private lateinit var chooseButton: Button
+    private lateinit var useRizinButton: Button
     private lateinit var analyzeButton: Button
     private lateinit var disassembleButton: Button
     private lateinit var decompileButton: Button
@@ -91,8 +92,12 @@ class RizinGhidraActivity : Activity() {
             setBackgroundColor(0xFF1B2935.toInt())
         }
         chooseButton = Button(this).apply {
-            text = "SELECCIONAR ELF"
+            text = "SELECCIONAR ELF EXTERNO"
             setOnClickListener { openBinaryPicker() }
+        }
+        useRizinButton = Button(this).apply {
+            text = "USAR EJECUTABLE RIZIN INSTALADO"
+            setOnClickListener { prepareBundledRizin() }
         }
         analyzeButton = makeActionButton("ANALIZAR ELF · FUNCIONES") { runEngine(EngineAction.ANALYZE) }
         disassembleButton = makeActionButton("DESENSAMBLAR ENTRY0") { runEngine(EngineAction.DISASSEMBLE) }
@@ -112,6 +117,7 @@ class RizinGhidraActivity : Activity() {
         root.addView(subtitle)
         root.addView(selectedLabel, LinearLayout.LayoutParams(-1, -2))
         root.addView(chooseButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        root.addView(useRizinButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(6) })
         root.addView(analyzeButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
         root.addView(disassembleButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
         root.addView(decompileButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
@@ -124,9 +130,70 @@ class RizinGhidraActivity : Activity() {
 
     private fun setBusy(busy: Boolean) {
         if (::chooseButton.isInitialized) chooseButton.isEnabled = !busy
+        if (::useRizinButton.isInitialized) useRizinButton.isEnabled = !busy
         if (::analyzeButton.isInitialized) analyzeButton.isEnabled = !busy && selectedBinary != null
         if (::disassembleButton.isInitialized) disassembleButton.isEnabled = !busy && selectedBinary != null
         if (::decompileButton.isInitialized) decompileButton.isEnabled = !busy && selectedBinary != null
+    }
+
+    /**
+     * Selects the already-installed Rizin ELF from the app-private Debian rootfs.
+     * This avoids Android's document picker, which cannot browse the private rootfs.
+     */
+    private fun prepareBundledRizin() {
+        val rootfs = File(filesDir, "porter-linux/rootfs")
+        val source = File(rootfs, "opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64/rizin/bin/rizin")
+        if (!source.isFile || !source.canRead()) {
+            output.text = "NO SE ENCONTRÓ EL EJECUTABLE RIZIN\n\nRuta esperada dentro de Debian:\n/opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64/rizin/bin/rizin"
+            return
+        }
+        setBusy(true)
+        output.text = "PREPARANDO EL EJECUTABLE RIZIN INSTALADO…"
+        Thread {
+            try {
+                val jobId = UUID.randomUUID().toString().replace("-", "").take(16)
+                val jobDir = File(rootfs, "root/porter-studio-jobs/$jobId")
+                check(jobDir.mkdirs()) { "No se pudo crear un directorio privado de trabajo." }
+                val target = File(jobDir, "rizin")
+                source.inputStream().use { input ->
+                    val header = ByteArray(4)
+                    var read = 0
+                    while (read < header.size) {
+                        val count = input.read(header, read, header.size - read)
+                        if (count <= 0) break
+                        read += count
+                    }
+                    require(read == 4 && header.contentEquals(byteArrayOf(0x7f, 0x45, 0x4c, 0x46))) {
+                        "El ejecutable instalado no tiene una cabecera ELF válida."
+                    }
+                    target.outputStream().use { out ->
+                        out.write(header)
+                        val buffer = ByteArray(64 * 1024)
+                        var total = header.size.toLong()
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 512L * 1024L * 1024L) { "El ejecutable supera el límite de 512 MiB." }
+                            out.write(buffer, 0, count)
+                        }
+                    }
+                }
+                check(target.isFile && target.length() > 4L) { "La copia del ejecutable está vacía o incompleta." }
+                runOnUiThread {
+                    selectedBinary = target
+                    selectedDisplayName = "Rizin instalado (rizin)"
+                    selectedLabel.text = "Archivo: Rizin instalado\nTamaño: ${formatSize(target.length())}\nCopia privada: /root/porter-studio-jobs/$jobId/rizin"
+                    output.text = "EJECUTABLE RIZIN PREPARADO\n\nSe copió una copia de trabajo del motor instalado. El original permanece intacto. Ahora puedes probar las operaciones."
+                    setBusy(false)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    output.text = "NO SE PUDO PREPARAR RIZIN\n\n${error.message ?: error.javaClass.simpleName}"
+                    setBusy(false)
+                }
+            }
+        }.start()
     }
 
     private fun openBinaryPicker() {
