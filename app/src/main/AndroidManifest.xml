@@ -20,6 +20,7 @@
 
         <activity android:name=".DebianRootfsDownloadActivity" android:exported="false" />
         <activity android:name=".DebianTerminalActivity" android:exported="false" />
+        <activity android:name=".RizinGhidraActivity" android:exported="false" />
         <activity
             android:name=".NativeRuntimeProbeActivity"
             android:exported="false" />
