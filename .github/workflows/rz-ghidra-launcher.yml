@@ -1,0 +1,14 @@
+name: Launch rz-ghidra native build
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-rz-ghidra:
+    name: Reuse pinned rz-ghidra build workflow
+    uses: Eze26YT/Porter-Studio/.github/workflows/rz-ghidra-build.yml@feature/porting-orchestrator-foundation
+    permissions:
+      contents: read
