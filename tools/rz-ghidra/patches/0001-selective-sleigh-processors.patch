@@ -81,7 +81,7 @@ diff --git a/ghidra/CMakeLists.txt b/ghidra/CMakeLists.txt
 +		endforeach()
 +
 +		foreach(slaspec_file ${processor_slaspecs})
-+			get_filename_component(sleigh_name "${slaspec_file}" NAME_WE)
++			get_filename_component(sleigh_name "${slaspec_file}" NAME_WLE)
 +			list(FIND sla_names "${sleigh_name}" sla_index)
 +			if(NOT sla_index EQUAL -1)
 +				message(FATAL_ERROR "Duplicate generated Sleigh filename: ${sleigh_name}.sla")
@@ -117,3 +117,10 @@ diff --git a/ghidra/CMakeLists.txt b/ghidra/CMakeLists.txt
 +	unset(SLEIGHHOME_DEFAULT)
 +endif()
 +set(SLEIGHHOME_DEFAULT "${SLEIGHHOME_DEFAULT}" PARENT_SCOPE)
++
+diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
+--- a/src/RizinScope.cpp
++++ b/src/RizinScope.cpp
+@@ -161 +161 @@
+-	ProtoModel *proto = fcn->cc ? arch->protoModelFromRizinCC(fcn->cc) : nullptr;
++	ProtoModel *proto = fcn->cc ? arch->protoModelFromRizinCC(fcn->cc) : arch->defaultfp;
