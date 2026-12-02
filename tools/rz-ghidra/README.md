@@ -7,7 +7,7 @@ source tree. It does not modify Ghidra's decompiler or Sleigh language loader.
 
 - rz-ghidra tag: `v0.9.0` (compatible with Rizin 0.9.x)
 - Ghidra submodule commit: `3e5d774389b3c4ff1c089ddf822f071c10f548a8`
-- Patch target: `ghidra/CMakeLists.txt`
+- Patch targets: `ghidra/CMakeLists.txt` and `src/RizinScope.cpp`
 
 ## Default processor families
 
