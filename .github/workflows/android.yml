@@ -26,6 +26,13 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Prepare stable development signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode app/porter-debug-signing.keystore.b64 > app/porter-debug.keystore
+          keytool -list -keystore app/porter-debug.keystore -storepass android -alias androiddebugkey
+
       - name: Download pinned Debian 13 ARM64 rootfs
         shell: bash
         run: |
