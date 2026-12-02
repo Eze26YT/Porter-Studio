@@ -23,6 +23,28 @@ The patch compiles only selected `.slaspec` files and installs only their
 Ghidra's Sleigh directory scanner. It also rejects missing processor folders,
 empty selections, and duplicate metadata or generated SLA basenames.
 
+## Reproducible patch application
+
+From the Porter Studio repository root, run:
+
+```sh
+bash tools/rz-ghidra/apply-patch.sh
+```
+
+The script clones the pinned upstream `v0.9.0` tag into a fresh temporary
+directory, verifies the Ghidra submodule gitlink commit, checks that the patch
+applies cleanly, applies it, and verifies both modified source locations.
+It prints the resulting source directory. It refuses to overwrite a directory
+provided through `RZ_GHIDRA_WORK_DIR`.
+
+A separate GitHub Actions workflow
+(`.github/workflows/rz-ghidra-patch.yml`) runs this patch-application check
+for relevant pushes and pull requests, and can also be started manually.
+
+This is source preparation and patch validation only. It does not build
+Rizin, compile `core_ghidra`, package a native Android library, or connect
+the plugin to the Android app yet.
+
 ## Suggested configure options
 
 ```sh
