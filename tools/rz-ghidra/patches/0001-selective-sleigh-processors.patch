@@ -121,6 +121,8 @@ diff --git a/ghidra/CMakeLists.txt b/ghidra/CMakeLists.txt
 diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
 --- a/src/RizinScope.cpp
 +++ b/src/RizinScope.cpp
-@@ -161 +161 @@
+@@ -159,3 +159,3 @@
+ 
 -	ProtoModel *proto = fcn->cc ? arch->protoModelFromRizinCC(fcn->cc) : nullptr;
 +	ProtoModel *proto = fcn->cc ? arch->protoModelFromRizinCC(fcn->cc) : arch->defaultfp;
+ 	if(!proto)
