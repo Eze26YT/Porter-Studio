@@ -38,6 +38,7 @@ class RizinGhidraActivity : Activity() {
     private var selectedFunction: FunctionEntry? = null
     private val resultTabs = mutableMapOf<EngineAction, Button>()
     private val results = mutableMapOf<EngineAction, String>()
+    private val resultFunctionNames = mutableMapOf<EngineAction, String>()
     private var selectedBinary: File? = null
     private var selectedDisplayName: String = ""
 
@@ -195,8 +196,8 @@ class RizinGhidraActivity : Activity() {
         val safePreview = if (preview.length > MAX_PREVIEW_CHARS) preview.take(MAX_PREVIEW_CHARS) else preview
         val title = when (action) {
             EngineAction.ANALYZE -> "FUNCIONES Y DATOS ELF"
-            EngineAction.DISASSEMBLE -> "DESENSAMBLADO · ${selectedFunction?.name ?: "FUNCIÓN"}"
-            EngineAction.DECOMPILE -> "PSEUDOCÓDIGO · ${selectedFunction?.name ?: "GHIDRA"}"
+            EngineAction.DISASSEMBLE -> "DESENSAMBLADO · ${resultFunctionNames[action] ?: "FUNCIÓN"}"
+            EngineAction.DECOMPILE -> "PSEUDOCÓDIGO · ${resultFunctionNames[action] ?: "GHIDRA"}"
         }
         output.text = "$title\nARCHIVO: $selectedDisplayName\nLíneas recibidas: ${lines.size}" +
             (if (clipped) "\nVista resumida: se muestran las primeras $MAX_PREVIEW_LINES líneas. El resultado completo permanece guardado durante esta sesión." else "") +
@@ -228,6 +229,21 @@ class RizinGhidraActivity : Activity() {
         if (::analyzeButton.isInitialized) analyzeButton.isEnabled = !busy && selectedBinary != null
         if (::disassembleButton.isInitialized) disassembleButton.isEnabled = !busy && selectedBinary != null
         if (::decompileButton.isInitialized) decompileButton.isEnabled = !busy && selectedBinary != null
+        if (::functionSpinner.isInitialized) functionSpinner.isEnabled = !busy && functions.isNotEmpty()
+    }
+
+    private fun resetAnalysisState() {
+        functions.clear()
+        selectedFunction = null
+        results.clear()
+        resultFunctionNames.clear()
+        if (::functionSpinner.isInitialized) {
+            functionSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, emptyList<String>())
+            functionSpinner.isEnabled = false
+        }
+        if (::functionLabel.isInitialized) functionLabel.text = "FUNCIÓN SELECCIONADA: analiza primero el ejecutable"
+        if (::resultSummary.isInitialized) resultSummary.text = "RESULTADOS\nAún no hay operaciones ejecutadas."
+        for (tab in resultTabs.values) tab.isEnabled = false
     }
 
     /**
@@ -276,6 +292,7 @@ class RizinGhidraActivity : Activity() {
                 check(target.isFile && target.length() > 4L) { "La copia del ejecutable está vacía o incompleta." }
                 runOnUiThread {
                     selectedBinary = target
+                    resetAnalysisState()
                     selectedDisplayName = "Rizin instalado (rizin)"
                     selectedLabel.text = "Archivo: Rizin instalado\nTamaño: ${formatSize(target.length())}\nCopia privada: /root/porter-studio-jobs/$jobId/rizin"
                     output.text = "EJECUTABLE RIZIN PREPARADO\n\nSe copió una copia de trabajo del motor instalado. El original permanece intacto. Ahora puedes probar las operaciones."
@@ -347,6 +364,7 @@ class RizinGhidraActivity : Activity() {
                 if (!target.isFile || target.length() <= 4L) throw IllegalStateException("El archivo está vacío o incompleto.")
                 runOnUiThread {
                     selectedBinary = target
+                    resetAnalysisState()
                     selectedDisplayName = displayName
                     selectedLabel.text = "Archivo: $displayName\nTamaño: ${formatSize(target.length())}\nCopia privada: /root/porter-studio-jobs/$jobId/$safeName"
                     output.text = "ARCHIVO PREPARADO\n\n$displayName\n\nLa copia está dentro de Debian. El archivo original permanece intacto. Elige una operación."
@@ -462,6 +480,7 @@ class RizinGhidraActivity : Activity() {
             runOnUiThread {
                 results[action] = result
                 if (action == EngineAction.ANALYZE) populateFunctions(result)
+                else resultFunctionNames[action] = targetFunction?.name ?: "FUNCIÓN"
                 updateResultSummary()
                 resultTabs[action]?.isEnabled = true
                 showResult(action)
