@@ -7,6 +7,7 @@ name: rz-ghidra Linux ARM64 build
     paths:
       - "tools/rz-ghidra/**"
       - ".github/workflows/rz-ghidra-build.yml"
+      - ".github/workflows/rz-ghidra-linux-arm64.yml"
   pull_request:
     paths:
       - "tools/rz-ghidra/**"
@@ -176,7 +177,7 @@ jobs:
             -q -c 'pdg?' 2>&1 | tee "$RUNNER_TEMP/plugin-smoke-test.txt"
           grep -q 'pdg' "$RUNNER_TEMP/plugin-smoke-test.txt"
 
-      - name: Upload Linux x86-64 build artifact
+      - name: Upload Linux ARM64 build artifact
         uses: actions/upload-artifact@v4
         with:
           name: rz-ghidra-linux-aarch64-rizin-0.9.1
