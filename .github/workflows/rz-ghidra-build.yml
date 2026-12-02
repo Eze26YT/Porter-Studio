@@ -33,8 +33,10 @@ jobs:
       STAGE_DIR: ${{ runner.temp }}/rz-ghidra-stage
 
     steps:
-      - name: Checkout Porter Studio
+      - name: Checkout Porter Studio source branch
         uses: actions/checkout@v4
+        with:
+          ref: feature/porting-orchestrator-foundation
 
       - name: Install native build dependencies
         run: |
