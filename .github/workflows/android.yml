@@ -49,9 +49,9 @@ jobs:
           set -euo pipefail
           test -s "${{ runner.temp }}/porter-rizin-ghidra/BUILD-INFO.txt"
           mkdir -p app/src/main/assets/porter-bundled
-          tar -C "${{ runner.temp }}/porter-rizin-ghidra" -cJf app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.tar.xz .
-          sha256sum app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.tar.xz | awk '{print $1}' > app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.sha256
-          test -s app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.tar.xz
+          cd "${{ runner.temp }}/porter-rizin-ghidra" && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip" .
+          sha256sum app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip | awk '{print $1}' > "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.sha256"
+          test -s "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip"
           du -h app/src/main/assets/porter-bundled/*
 
       - name: Set up Java 17
@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          unzip -l "$APK" | grep -E 'assets/porter-bundled/(debian-trixie-arm64-rootfs.tar.xz|rizin-ghidra-linux-arm64.tar.xz|rizin-ghidra-linux-arm64.sha256)'
+          unzip -l "$APK" | grep -E 'assets/porter-bundled/(debian-trixie-arm64-rootfs.tar.xz|rizin-ghidra-linux-arm64.zip|rizin-ghidra-linux-arm64.sha256)'
           ls -lh "$APK"
 
       - name: Upload complete APK
