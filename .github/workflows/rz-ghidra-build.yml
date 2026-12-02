@@ -45,6 +45,7 @@ jobs:
             build-essential \
             cmake \
             git \
+            ninja-build \
             pkg-config \
             python3 \
             python3-venv \
@@ -54,12 +55,12 @@ jobs:
             libzstd-dev \
             libxxhash-dev
 
-      - name: Install pinned Meson and Ninja
+      - name: Install Meson and system Ninja
         run: |
           python3 -m venv "${{ runner.temp }}/build-venv"
           echo "${{ runner.temp }}/build-venv/bin" >> "$GITHUB_PATH"
           "${{ runner.temp }}/build-venv/bin/python" -m pip install --upgrade pip
-          "${{ runner.temp }}/build-venv/bin/pip" install meson==1.7.0 ninja==1.12.1
+          "${{ runner.temp }}/build-venv/bin/pip" install meson==1.7.0
           meson --version
           ninja --version
 
