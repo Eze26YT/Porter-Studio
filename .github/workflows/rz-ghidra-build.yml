@@ -156,6 +156,15 @@ jobs:
 
       - name: Verify plugin dependencies and load it in Rizin
         run: |
+          RIZIN_LIB="$(find "$RIZIN_PREFIX" -type f -name 'librz_core.so*' -print -quit)"
+          if [[ -z "$RIZIN_LIB" ]]; then
+            echo "Could not locate the installed Rizin shared libraries" >&2
+            find "$RIZIN_PREFIX" -maxdepth 5 -type f -name 'librz_*.so*' -print
+            exit 1
+          fi
+          RIZIN_LIBDIR="$(dirname "$RIZIN_LIB")"
+          echo "Using Rizin shared-library directory: $RIZIN_LIBDIR"
+          export LD_LIBRARY_PATH="$RIZIN_LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           ldd "$STAGE_DIR/lib/rizin/plugins/core_ghidra.so" | tee "$RUNNER_TEMP/plugin-ldd.txt"
           if grep -q 'not found' "$RUNNER_TEMP/plugin-ldd.txt"; then
             echo "The plugin has unresolved shared-library dependencies" >&2
