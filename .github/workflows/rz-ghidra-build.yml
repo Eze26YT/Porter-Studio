@@ -77,7 +77,7 @@ jobs:
 
       - name: Build and install the Rizin shared SDK
         run: |
-          meson setup "$RIZIN_BUILD" "$RIZIN_SOURCE" \
+          "${{ runner.temp }}/build-venv/bin/meson" setup "$RIZIN_BUILD" "$RIZIN_SOURCE" \
             --prefix="$RIZIN_PREFIX" \
             --buildtype=release \
             --default-library=shared \
@@ -96,7 +96,7 @@ jobs:
             -Duse_sys_xxhash=enabled \
             --wrap-mode=default
           ninja -C "$RIZIN_BUILD" -j2
-          meson install -C "$RIZIN_BUILD"
+          "${{ runner.temp }}/build-venv/bin/meson" install -C "$RIZIN_BUILD"
           "$RIZIN_PREFIX/bin/rizin" -v
 
       - name: Apply Porter patch to pinned rz-ghidra source
