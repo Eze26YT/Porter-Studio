@@ -41,7 +41,17 @@ jobs:
 
       - name: Install native build dependencies
         run: |
-          sudo apt-get update
+          for attempt in 1 2 3; do
+            if sudo apt-get update; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "APT index update failed after 3 attempts" >&2
+              exit 1
+            fi
+            echo "APT mirror may be synchronizing; retrying in 10 seconds..."
+            sleep 10
+          done
           sudo apt-get install --no-install-recommends -y \
             build-essential \
             cmake \
