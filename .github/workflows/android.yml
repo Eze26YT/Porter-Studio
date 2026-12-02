@@ -57,7 +57,7 @@ jobs:
           test -s "${{ runner.temp }}/porter-rizin-ghidra/BUILD-INFO.txt"
           mkdir -p app/src/main/assets/porter-bundled
           cd "${{ runner.temp }}/porter-rizin-ghidra" && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip" .
-          sha256sum app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip | awk '{print $1}' > "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.sha256"
+          sha256sum "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip" | awk '{print $1}' > "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.sha256"
           test -s "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip"
           du -h app/src/main/assets/porter-bundled/*
 
