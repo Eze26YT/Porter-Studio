@@ -65,7 +65,7 @@ class RizinGhidraActivity : Activity() {
         if (!File(filesDir, "porter-linux/rootfs-installed.txt").isFile ||
             !File(rootfs, "etc/os-release").isFile) {
             setBusy(false)
-            output.text = "DEBIAN NO ESTÁ DISPONIBLE\n\nInstala o restaura Debian ARM64 desde Porter Studio. No se modificó ningún archivo."
+            output.text = "DEBIAN NO ESTÁ DISPONIBLE\n\nDeja que Porter Studio termine la preparación automática de Debian ARM64. No se modificó ningún archivo."
             chooseButton.isEnabled = false
             return
         }
@@ -73,7 +73,7 @@ class RizinGhidraActivity : Activity() {
         if (!File(engine, "run-rizin.sh").isFile ||
             !File(engine, "rizin/bin/rizin").isFile ||
             !File(engine, "lib/rizin/plugins/core_ghidra.so").isFile) {
-            output.text = "MOTOR RIZIN + GHIDRA NO ENCONTRADO\n\nImporta primero el paquete ARM64 desde la pantalla principal."
+            output.text = "MOTOR RIZIN + GHIDRA NO ENCONTRADO\n\nDeja que termine la preparación automática del entorno integrado y vuelve a abrir esta pantalla."
             chooseButton.isEnabled = false
         }
     }
