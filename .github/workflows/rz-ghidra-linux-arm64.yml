@@ -185,6 +185,29 @@ jobs:
           printf '%s\\n' 'runtime_bundle=rizin/bin+rizin/lib+rizin/share' >> "$STAGE_DIR/BUILD-INFO.txt"
           test -x "$STAGE_DIR/rizin/bin/rizin"
 
+      - name: Bundle non-glibc runtime dependencies for offline Debian use
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$STAGE_DIR/rizin/lib"
+          export LD_LIBRARY_PATH="$RIZIN_PREFIX/lib:$RIZIN_PREFIX/lib/aarch64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          {
+            ldd "$STAGE_DIR/rizin/bin/rizin"
+            ldd "$STAGE_DIR/lib/rizin/plugins/core_ghidra.so"
+          } | awk '/=> \/[^ ]+/ {print $3} /^\// {print $1}' | sort -u > "$RUNNER_TEMP/runtime-dependencies.txt"
+          while IFS= read -r dependency; do
+            [[ -f "$dependency" ]] || continue
+            name="$(basename "$dependency")"
+            case "$name" in
+              libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|libresolv.so.*|libutil.so.*|libgcc_s.so.*|libstdc++.so.*|ld-linux-aarch64.so.*)
+                continue
+                ;;
+            esac
+            cp -L "$dependency" "$STAGE_DIR/rizin/lib/$name"
+          done < "$RUNNER_TEMP/runtime-dependencies.txt"
+          echo "Bundled runtime dependencies:"
+          ls -lh "$STAGE_DIR/rizin/lib"
+
       - name: Verify plugin dependencies and load it in Rizin
         run: |
           RIZIN_LIB="$(find "$RIZIN_PREFIX" -type f -name 'librz_core.so*' -print -quit)"
@@ -195,7 +218,7 @@ jobs:
           fi
           RIZIN_LIBDIR="$(dirname "$RIZIN_LIB")"
           echo "Using Rizin shared-library directory: $RIZIN_LIBDIR"
-          export LD_LIBRARY_PATH="$RIZIN_LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export LD_LIBRARY_PATH="$STAGE_DIR/rizin/lib:$RIZIN_LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           ldd "$STAGE_DIR/lib/rizin/plugins/core_ghidra.so" | tee "$RUNNER_TEMP/plugin-ldd.txt"
           if grep -q 'not found' "$RUNNER_TEMP/plugin-ldd.txt"; then
             echo "The plugin has unresolved shared-library dependencies" >&2
