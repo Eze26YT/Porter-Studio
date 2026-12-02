@@ -52,19 +52,19 @@ class MainActivity : Activity() {
     }
 
     private fun prepareBundledRuntime() {
-        report.text = "PREPARANDO PORTER STUDIO\\n\\nDebian 13, PRoot, Rizin y Ghidra vienen incluidos en esta compilación. La primera preparación puede tardar varios minutos. No cierres la aplicación."
+        report.text = "PREPARANDO PORTER STUDIO\n\nDebian 13, PRoot, Rizin y Ghidra vienen incluidos en esta compilación. La primera preparación puede tardar varios minutos. No cierres la aplicación."
         Thread {
             try {
                 val summary = BundledRuntimeBootstrap.install(this) { message ->
                     runOnUiThread {
-                        if (!isFinishing && !isDestroyed) report.text = "PREPARANDO ENTORNO INTEGRADO\\n\\n$message"
+                        if (!isFinishing && !isDestroyed) report.text = "PREPARANDO ENTORNO INTEGRADO\n\n$message"
                     }
                 }
                 runOnUiThread { if (!isFinishing && !isDestroyed) report.text = summary }
             } catch (error: Exception) {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
-                        report.text = "NO SE PUDO PREPARAR EL ENTORNO INTEGRADO\\n\\n${error.message ?: error.javaClass.simpleName}\\n\\nNo se sobrescribieron instalaciones ni proyectos existentes. Liberá espacio y volvé a abrir Porter Studio para reintentar."
+                        report.text = "NO SE PUDO PREPARAR EL ENTORNO INTEGRADO\n\n${error.message ?: error.javaClass.simpleName}\n\nNo se sobrescribieron instalaciones ni proyectos existentes. Liberá espacio y volvé a abrir Porter Studio para reintentar."
                     }
                 }
             }
