@@ -46,7 +46,6 @@ jobs:
             pkg-config \
             python3 \
             python3-venv \
-            libcapstone-dev \
             libpcre2-dev \
             zlib1g-dev \
             liblz4-dev \
@@ -86,7 +85,7 @@ jobs:
             -Dcli=enabled \
             -Dblob=false \
             -Duse_sys_pcre2=enabled \
-            -Duse_sys_capstone=enabled \
+            -Duse_sys_capstone=disabled \
             -Duse_capstone_version=v5 \
             -Duse_sys_zlib=enabled \
             -Duse_sys_lz4=enabled \
