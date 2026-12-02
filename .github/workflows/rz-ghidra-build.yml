@@ -25,12 +25,12 @@ jobs:
     env:
       RIZIN_TAG: v0.9.1
       RIZIN_EXPECTED_COMMIT: c3a90e9226d977f58f4e9c75f78fa6b07afe13c7
-      RIZIN_SOURCE: ${{ runner.temp }}/rizin-source
-      RIZIN_BUILD: ${{ runner.temp }}/rizin-build
-      RIZIN_PREFIX: ${{ runner.temp }}/rizin-sdk
-      RZ_GHIDRA_SOURCE: ${{ runner.temp }}/rz-ghidra-source
-      RZ_GHIDRA_BUILD: ${{ runner.temp }}/rz-ghidra-build
-      STAGE_DIR: ${{ runner.temp }}/rz-ghidra-stage
+      RIZIN_SOURCE: /tmp/porter-rizin-source
+      RIZIN_BUILD: /tmp/porter-rizin-build
+      RIZIN_PREFIX: /tmp/porter-rizin-sdk
+      RZ_GHIDRA_SOURCE: /tmp/porter-rz-ghidra-source
+      RZ_GHIDRA_BUILD: /tmp/porter-rz-ghidra-build
+      STAGE_DIR: /tmp/porter-rz-ghidra-stage
 
     steps:
       - name: Checkout Porter Studio source branch
@@ -100,7 +100,7 @@ jobs:
 
       - name: Apply Porter patch to pinned rz-ghidra source
         env:
-          RZ_GHIDRA_WORK_DIR: ${{ runner.temp }}/rz-ghidra-source
+          RZ_GHIDRA_WORK_DIR: /tmp/porter-rz-ghidra-source
         run: bash tools/rz-ghidra/apply-patch.sh
 
       - name: Fetch pinned Ghidra and nested submodules
@@ -170,6 +170,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rz-ghidra-linux-x86_64-rizin-0.9.1
-          path: ${{ runner.temp }}/rz-ghidra-stage/
+          path: /tmp/porter-rz-ghidra-stage/
           if-no-files-found: error
           retention-days: 14
