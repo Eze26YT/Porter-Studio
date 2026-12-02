@@ -144,6 +144,13 @@ class MainActivity : Activity() {
             setOnClickListener { openRizinPackagePicker() }
         }
         content.addView(importRizinButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val rizinGhidraButton = Button(this).apply {
+            text = "INGENIERÍA INVERSA · RIZIN + GHIDRA"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, RizinGhidraActivity::class.java))
+            }
+        }
+        content.addView(rizinGhidraButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         elfButton = Button(this).apply { text = "INSPECTOR ELF / LINUX"; setOnClickListener { openElfPicker() } }
         content.addView(elfButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         qemuButton = Button(this).apply { text = "QEMU · PERFIL DE EMULACIÓN"; setOnClickListener { openQemuPicker() } }
