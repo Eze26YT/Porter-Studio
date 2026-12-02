@@ -47,7 +47,9 @@ performing a full native build.
 The separate workflow
 (`.github/workflows/rz-ghidra-build.yml`) performs a full native Linux build:
 
-1. Builds and installs the shared Rizin 0.9.1 SDK from its pinned commit.
+1. Builds and installs the shared Rizin 0.9.1 SDK from its pinned commit, using
+   Rizin's pinned Capstone 5 Meson subproject rather than Ubuntu 24.04's older
+   system Capstone 4 package.
 2. Applies the Porter patch to rz-ghidra v0.9.0 and fetches the pinned Ghidra
    submodule and its nested submodules.
 3. Compiles the selected Sleigh language specifications and `core_ghidra`.
