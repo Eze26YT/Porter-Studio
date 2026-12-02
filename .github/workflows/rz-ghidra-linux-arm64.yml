@@ -1,0 +1,185 @@
+name: rz-ghidra Linux ARM64 build
+
+"on":
+  push:
+    branches:
+      - feature/porting-orchestrator-foundation
+    paths:
+      - "tools/rz-ghidra/**"
+      - ".github/workflows/rz-ghidra-build.yml"
+  pull_request:
+    paths:
+      - "tools/rz-ghidra/**"
+      - ".github/workflows/rz-ghidra-build.yml"
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  build-linux-arm64:
+    name: Build Rizin 0.9.1 + rz-ghidra v0.9.0 (Linux ARM64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+
+    env:
+      RIZIN_TAG: v0.9.1
+      RIZIN_EXPECTED_COMMIT: c3a90e9226d977f58f4e9c75f78fa6b07afe13c7
+      RIZIN_SOURCE: /tmp/porter-rizin-source
+      RIZIN_BUILD: /tmp/porter-rizin-build
+      RIZIN_PREFIX: /tmp/porter-rizin-sdk
+      RZ_GHIDRA_SOURCE: /tmp/porter-rz-ghidra-source
+      RZ_GHIDRA_BUILD: /tmp/porter-rz-ghidra-build
+      STAGE_DIR: /tmp/porter-rz-ghidra-stage
+
+    steps:
+      - name: Checkout Porter Studio source branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/porting-orchestrator-foundation
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential \
+            cmake \
+            git \
+            ninja-build \
+            pkg-config \
+            python3 \
+            python3-venv \
+            libpcre2-dev \
+            zlib1g-dev \
+            liblz4-dev \
+            libzstd-dev \
+            libxxhash-dev
+
+      - name: Install Meson and system Ninja
+        run: |
+          python3 -m venv "${{ runner.temp }}/build-venv"
+          echo "${{ runner.temp }}/build-venv/bin" >> "$GITHUB_PATH"
+          "${{ runner.temp }}/build-venv/bin/python" -m pip install --upgrade pip
+          "${{ runner.temp }}/build-venv/bin/pip" install meson==1.7.0
+          "${{ runner.temp }}/build-venv/bin/meson" --version
+          ninja --version
+
+      - name: Clone and verify Rizin 0.9.1
+        run: |
+          git clone --quiet --depth 1 --branch "$RIZIN_TAG" \
+            https://github.com/rizinorg/rizin.git "$RIZIN_SOURCE"
+          ACTUAL_COMMIT="$(git -C "$RIZIN_SOURCE" rev-parse HEAD)"
+          if [[ "$ACTUAL_COMMIT" != "$RIZIN_EXPECTED_COMMIT" ]]; then
+            echo "Unexpected Rizin commit: $ACTUAL_COMMIT" >&2
+            exit 1
+          fi
+          git -C "$RIZIN_SOURCE" describe --tags --exact-match
+
+      - name: Build and install the Rizin shared SDK
+        run: |
+          "${{ runner.temp }}/build-venv/bin/meson" setup "$RIZIN_BUILD" "$RIZIN_SOURCE" \
+            --prefix="$RIZIN_PREFIX" \
+            --buildtype=release \
+            --default-library=shared \
+            -Dstatic_runtime=false \
+            -Denable_tests=false \
+            -Denable_benchmarks=false \
+            -Denable_rz_test=false \
+            -Dcli=enabled \
+            -Dblob=false \
+            -Duse_sys_pcre2=enabled \
+            -Duse_sys_capstone=disabled \
+            -Duse_capstone_version=v5 \
+            -Duse_sys_zlib=enabled \
+            -Duse_sys_lz4=enabled \
+            -Duse_sys_libzstd=enabled \
+            -Duse_sys_xxhash=enabled \
+            --wrap-mode=default
+          ninja -C "$RIZIN_BUILD" -j2
+          "${{ runner.temp }}/build-venv/bin/meson" install -C "$RIZIN_BUILD"
+          "$RIZIN_PREFIX/bin/rizin" -v
+
+      - name: Apply Porter patch to pinned rz-ghidra source
+        env:
+          RZ_GHIDRA_WORK_DIR: /tmp/porter-rz-ghidra-source
+        run: bash tools/rz-ghidra/apply-patch.sh
+
+      - name: Fetch pinned Ghidra and nested submodules
+        run: |
+          git -C "$RZ_GHIDRA_SOURCE" submodule update --init --recursive
+          ACTUAL_GHIDRA="$(git -C "$RZ_GHIDRA_SOURCE" ls-tree HEAD ghidra/ghidra | awk '{print $3}')"
+          EXPECTED_GHIDRA="3e5d774389b3c4ff1c089ddf822f071c10f548a8"
+          test "$ACTUAL_GHIDRA" = "$EXPECTED_GHIDRA"
+          test -f "$RZ_GHIDRA_SOURCE/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/architecture.cc"
+
+      - name: Configure rz-ghidra against the Rizin SDK
+        run: |
+          RIZIN_CONFIG="$(find "$RIZIN_PREFIX" -type f -name RizinConfig.cmake -print -quit)"
+          if [[ -z "$RIZIN_CONFIG" ]]; then
+            echo "RizinConfig.cmake was not installed" >&2
+            exit 1
+          fi
+          RIZIN_CMAKE_DIR="$(dirname "$RIZIN_CONFIG")"
+          cmake -S "$RZ_GHIDRA_SOURCE" -B "$RZ_GHIDRA_BUILD" -G Ninja \
+            -DRizin_DIR="$RIZIN_CMAKE_DIR" \
+            -DCMAKE_PREFIX_PATH="$RIZIN_PREFIX" \
+            -DCMAKE_INSTALL_PREFIX="$STAGE_DIR" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DRIZIN_INSTALL_PLUGDIR=lib/rizin/plugins \
+            -DRZ_GHIDRA_PROCESSORS="AARCH64;ARM;x86;MIPS;RISCV;PowerPC;Dalvik;JVM" \
+            -DBUILD_SLASPECS=ON \
+            -DBUILD_SLEIGH_PLUGIN=OFF \
+            -DBUILD_CUTTER_PLUGIN=OFF \
+            -DBUILD_DECOMPILE_EXECUTABLE=OFF \
+            -DBUILD_DECOMPILE_CLI_EXECUTABLE=OFF \
+            -DGENERATE_PARSERS=OFF \
+            -DUSE_SYSTEM_PUGIXML=OFF
+
+      - name: Compile selected Sleigh languages and core_ghidra
+        run: |
+          cmake --build "$RZ_GHIDRA_BUILD" --target sla core_ghidra --parallel 2
+          test -s "$RZ_GHIDRA_BUILD/core_ghidra.so"
+          file "$RZ_GHIDRA_BUILD/core_ghidra.so"
+
+      - name: Install staged plugin and Sleigh catalog
+        run: |
+          cmake --install "$RZ_GHIDRA_BUILD"
+          test -s "$STAGE_DIR/lib/rizin/plugins/core_ghidra.so"
+          test -d "$STAGE_DIR/lib/rizin/plugins/rz_ghidra_sleigh/Ghidra/Processors"
+          printf '%s\n' \
+            'target=linux-aarch64' \
+            'rizin=v0.9.1' \
+            'rz-ghidra=v0.9.0' \
+            'ghidra_submodule=3e5d774389b3c4ff1c089ddf822f071c10f548a8' \
+            'processors=AARCH64;ARM;x86;MIPS;RISCV;PowerPC;Dalvik;JVM' \
+            'android_bionic_binary=false' > "$STAGE_DIR/BUILD-INFO.txt"
+
+      - name: Verify plugin dependencies and load it in Rizin
+        run: |
+          RIZIN_LIB="$(find "$RIZIN_PREFIX" -type f -name 'librz_core.so*' -print -quit)"
+          if [[ -z "$RIZIN_LIB" ]]; then
+            echo "Could not locate the installed Rizin shared libraries" >&2
+            find "$RIZIN_PREFIX" -maxdepth 5 -type f -name 'librz_*.so*' -print
+            exit 1
+          fi
+          RIZIN_LIBDIR="$(dirname "$RIZIN_LIB")"
+          echo "Using Rizin shared-library directory: $RIZIN_LIBDIR"
+          export LD_LIBRARY_PATH="$RIZIN_LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          ldd "$STAGE_DIR/lib/rizin/plugins/core_ghidra.so" | tee "$RUNNER_TEMP/plugin-ldd.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/plugin-ldd.txt"; then
+            echo "The plugin has unresolved shared-library dependencies" >&2
+            exit 1
+          fi
+          SLEIGHHOME="$STAGE_DIR/lib/rizin/plugins/rz_ghidra_sleigh" \
+            "$RIZIN_PREFIX/bin/rizin" -NN \
+            -l "$STAGE_DIR/lib/rizin/plugins/core_ghidra.so" \
+            -q -c 'pdg?' 2>&1 | tee "$RUNNER_TEMP/plugin-smoke-test.txt"
+          grep -q 'pdg' "$RUNNER_TEMP/plugin-smoke-test.txt"
+
+      - name: Upload Linux x86-64 build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rz-ghidra-linux-aarch64-rizin-0.9.1
+          path: /tmp/porter-rz-ghidra-stage/
+          if-no-files-found: error
+          retention-days: 14
