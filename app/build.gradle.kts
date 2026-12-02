@@ -27,6 +27,19 @@ android {
     externalNativeBuild {
         cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" }
     }
+    signingConfigs {
+        create("porterDebug") {
+            storeFile = file("porter-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("porterDebug")
+        }
+    }
     ndkVersion = "27.2.12479018"
     androidResources {
         noCompress += listOf("xz", "zip")
