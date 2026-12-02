@@ -944,3 +944,14 @@ Java_com_ezequiel_porterstudio_DebianTerminalActivity_nativeCloseSession(
         porter_session_pid = -1;
     }
 }
+
+/* Rizin/Ghidra UI runner: execute an app-generated script inside the installed Debian rootfs. */
+JNIEXPORT jstring JNICALL
+Java_com_ezequiel_porterstudio_RizinGhidraActivity_nativeRunCommand(
+        JNIEnv *env, jobject thiz, jstring executable_path, jstring loader_path,
+        jstring rootfs_path, jstring temp_path, jstring command_path,
+        jstring command_arg, jboolean bind_system) {
+    return Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotCommand(
+            env, thiz, executable_path, loader_path, rootfs_path, temp_path,
+            command_path, command_arg, bind_system);
+}
