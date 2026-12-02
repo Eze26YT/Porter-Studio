@@ -60,7 +60,10 @@ The separate workflow
 The artifact is explicitly **Linux x86-64**, because the workflow uses
 `ubuntu-24.04`. It is a CI build and load test, not an Android ARM64 binary.
 The workflow runs for relevant pushes and pull requests and can also be
-started manually.
+started manually. Because the repository default branch is `main`, a small
+manual launcher lives at `.github/workflows/rz-ghidra-launcher.yml` on `main`.
+It calls this reusable workflow from `feature/porting-orchestrator-foundation`,
+so the **Run workflow** button is available from the default branch.
 
 ## Suggested configure options
 
