@@ -545,9 +545,9 @@ class RizinGhidraActivity : Activity() {
                     check(analysisFile.length() <= 32L * 1024L * 1024L) {
                         "La lista de funciones supera el límite seguro de 32 MiB."
                     }
-                    commandResult + "\\n" + analysisFile.readText(Charsets.UTF_8)
+                    commandResult + "\n" + analysisFile.readText(Charsets.UTF_8)
                 } catch (error: Exception) {
-                    commandResult + "\\nPORTER_RIZIN_OUTPUT_FILE_ERROR\\n" +
+                    commandResult + "\nPORTER_RIZIN_OUTPUT_FILE_ERROR\n" +
                         "${error.message ?: error.javaClass.simpleName}"
                 }
             } else commandResult
