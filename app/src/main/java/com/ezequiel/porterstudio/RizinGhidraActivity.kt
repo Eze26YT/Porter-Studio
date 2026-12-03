@@ -512,7 +512,9 @@ class RizinGhidraActivity : Activity() {
             EngineAction.DECOMPILE -> "s ${targetAddress}; pdg"
         }
         try {
-            val scriptText = "#!/bin/sh\nset -eu\nexec '$engine/run-rizin.sh' -q -e scr.color=0 -A -c '$rizinCommand' '$guestBinary'\n"
+            val guestOutput = "/root/porter-studio-jobs/${jobDir.name}/functions.json"
+            val outputRedirect = if (action == EngineAction.ANALYZE) " > '$guestOutput'" else ""
+            val scriptText = "#!/bin/sh\nset -eu\nexec '$engine/run-rizin.sh' -q -e scr.color=0 -A -c '$rizinCommand' '$guestBinary'$outputRedirect\n"
             script.writeText(scriptText)
             check(script.setExecutable(true, false)) { "No se pudo marcar el script de análisis como ejecutable." }
         } catch (error: Exception) {
@@ -526,7 +528,7 @@ class RizinGhidraActivity : Activity() {
             EngineAction.DECOMPILE -> "DESCOMPILANDO ${targetFunction?.name} CON GHIDRA…\n\nLa operación se ejecuta dentro de Debian/PRoot."
         }
         Thread {
-            val result = try {
+            val commandResult = try {
                 nativeRunCommand(
                     proot.absolutePath, loader.absolutePath, rootfs.absolutePath,
                     temp.absolutePath, "/root/porter-studio-jobs/${jobDir.name}/${script.name}",
@@ -535,6 +537,20 @@ class RizinGhidraActivity : Activity() {
             } catch (error: Exception) {
                 "PORTER_RIZIN_EXECUTION_ERROR\n${error.javaClass.simpleName}: ${error.message}"
             }
+            val result = if (action == EngineAction.ANALYZE &&
+                commandResult.startsWith("PORTER_PROOT_COMMAND_OK")) {
+                try {
+                    val analysisFile = File(jobDir, "functions.json")
+                    check(analysisFile.isFile) { "Rizin terminó, pero no creó functions.json." }
+                    check(analysisFile.length() <= 32L * 1024L * 1024L) {
+                        "La lista de funciones supera el límite seguro de 32 MiB."
+                    }
+                    commandResult + "\\n" + analysisFile.readText(Charsets.UTF_8)
+                } catch (error: Exception) {
+                    commandResult + "\\nPORTER_RIZIN_OUTPUT_FILE_ERROR\\n" +
+                        "${error.message ?: error.javaClass.simpleName}"
+                }
+            } else commandResult
             runOnUiThread {
                 results[action] = result
                 if (action == EngineAction.ANALYZE) populateFunctions(result)
