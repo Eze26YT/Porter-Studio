@@ -16,6 +16,8 @@ import android.widget.Spinner
 import android.widget.ArrayAdapter
 import android.widget.AdapterView
 import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
 import java.util.UUID
 
@@ -588,7 +590,14 @@ class RizinGhidraActivity : Activity() {
         try {
             val guestOutput = "/root/porter-studio-jobs/${jobDir.name}/functions.json"
             val outputRedirect = if (action == EngineAction.ANALYZE) " > '$guestOutput'" else ""
-            val scriptText = "#!/bin/sh\nset -eu\nexec '$engine/run-rizin.sh' -q -e scr.color=0 -A -c '$rizinCommand' '$guestBinary'$outputRedirect\n"
+            val variableCapture = if (action == EngineAction.DECOMPILE) {
+                val guestVariables = "/root/porter-studio-jobs/\${jobDir.name}/function_vars.json"
+                val guestVariablesErrors = "/root/porter-studio-jobs/\${jobDir.name}/function_vars.stderr"
+                "if ! '$engine/run-rizin.sh' -q -e scr.color=0 -A -c 's \${targetAddress}; afvlj' '$guestBinary' > '$guestVariables' 2> '$guestVariablesErrors'; then\n" +
+                    "  echo 'PORTER_VARIABLE_CAPTURE_FAILED' > '$guestVariables'\nfi\n"
+            } else ""
+            val scriptText = "#!/bin/sh\nset -eu\n" + variableCapture +
+                "exec '$engine/run-rizin.sh' -q -e scr.color=0 -A -c '$rizinCommand' '$guestBinary'$outputRedirect\n"
             script.writeText(scriptText)
             check(script.setExecutable(true, false)) { "No se pudo marcar el script de análisis como ejecutable." }
         } catch (error: Exception) {
@@ -623,6 +632,32 @@ class RizinGhidraActivity : Activity() {
                 } catch (error: Exception) {
                     commandResult + "\nPORTER_RIZIN_OUTPUT_FILE_ERROR\n" +
                         "${error.message ?: error.javaClass.simpleName}"
+                }
+            } else if (action == EngineAction.DECOMPILE) {
+                buildString {
+                    append(commandResult)
+                    append("\n\n=== DIAGNÓSTICO DE VARIABLES RIZIN · afvlj ===\n")
+                    try {
+                        val variablesFile = File(jobDir, "function_vars.json")
+                        check(variablesFile.isFile) { "Rizin no creó function_vars.json." }
+                        check(variablesFile.length() <= 8L * 1024L * 1024L) {
+                            "El diagnóstico supera el límite seguro de 8 MiB."
+                        }
+                        val variablesJson = variablesFile.readText(Charsets.UTF_8).trim()
+                        val parsed = JSONTokener(variablesJson).nextValue()
+                        check(parsed is JSONArray || parsed is JSONObject) {
+                            "afvlj no devolvió un objeto o array JSON válido."
+                        }
+                        append(variablesJson)
+                    } catch (error: Exception) {
+                        append("PORTER_VARIABLE_CAPTURE_ERROR\n")
+                        append(error.message ?: error.javaClass.simpleName)
+                        val errorsFile = File(jobDir, "function_vars.stderr")
+                        if (errorsFile.isFile && errorsFile.length() in 1..(1024L * 1024L)) {
+                            append("\nSalida de error de Rizin:\n")
+                            append(errorsFile.readText(Charsets.UTF_8))
+                        }
+                    }
                 }
             } else commandResult
             runOnUiThread {
