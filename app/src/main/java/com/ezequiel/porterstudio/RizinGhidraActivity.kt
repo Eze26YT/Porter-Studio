@@ -28,6 +28,9 @@ import java.util.UUID
 class RizinGhidraActivity : Activity() {
     private lateinit var selectedLabel: TextView
     private lateinit var output: TextView
+    private lateinit var diagnosticHeader: TextView
+    private lateinit var diagnosticOutput: TextView
+    private lateinit var diagnosticScroll: ScrollView
     private lateinit var chooseButton: Button
     private lateinit var useRizinButton: Button
     private lateinit var analyzeButton: Button
@@ -172,6 +175,33 @@ class RizinGhidraActivity : Activity() {
             scrollBarStyle = View.SCROLLBARS_INSIDE_INSET
             verticalScrollbarPosition = View.SCROLLBAR_POSITION_RIGHT
         }
+        diagnosticHeader = TextView(this).apply {
+            text = "DIAGNÓSTICO DE VARIABLES RIZIN"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF55D6BE.toInt())
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(0xFF1B2935.toInt())
+        }
+        diagnosticOutput = TextView(this).apply {
+            text = "El diagnóstico aparecerá aquí al descompilar una función."
+            textSize = 11f
+            setTextColor(0xFFE7EEF4.toInt())
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFF17232D.toInt())
+        }
+        diagnosticScroll = ScrollView(this).apply {
+            addView(diagnosticOutput)
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            scrollBarFadeDuration = 0
+            scrollBarStyle = View.SCROLLBARS_INSIDE_INSET
+            verticalScrollbarPosition = View.SCROLLBAR_POSITION_RIGHT
+            visibility = View.GONE
+        }
         root.addView(title)
         root.addView(subtitle)
         root.addView(selectedLabel, LinearLayout.LayoutParams(-1, -2))
@@ -194,6 +224,9 @@ class RizinGhidraActivity : Activity() {
         root.addView(resultSummary, LinearLayout.LayoutParams(-1, -2))
         // Keep an independently scrollable results panel inside the scrollable full section.
         root.addView(scroll, LinearLayout.LayoutParams(-1, dp(380)).apply { topMargin = dp(6) })
+        root.addView(diagnosticHeader, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        root.addView(diagnosticScroll, LinearLayout.LayoutParams(-1, dp(240)).apply { topMargin = dp(4) })
+        diagnosticHeader.visibility = View.GONE
         val sectionScroll = ScrollView(this).apply {
             addView(root)
             isFillViewport = true
@@ -237,9 +270,21 @@ class RizinGhidraActivity : Activity() {
     private fun showResult(action: EngineAction) {
         val raw = results[action] ?: return
         activeResultAction = action
-        val lines = raw.lines()
+        val diagnosticMarker = "\n\n=== DIAGNÓSTICO DE VARIABLES RIZIN · afvlj ===\n"
+        val hasDiagnostic = action == EngineAction.DECOMPILE && raw.contains(diagnosticMarker)
+        val mainRaw = if (hasDiagnostic) raw.substringBefore(diagnosticMarker) else raw
+        val diagnosticRaw = if (hasDiagnostic) raw.substringAfter(diagnosticMarker) else ""
+        diagnosticHeader.visibility = if (action == EngineAction.DECOMPILE) View.VISIBLE else View.GONE
+        diagnosticScroll.visibility = if (action == EngineAction.DECOMPILE) View.VISIBLE else View.GONE
+        if (action == EngineAction.DECOMPILE) {
+            diagnosticHeader.text = "DIAGNÓSTICO DE VARIABLES RIZIN · afvlj"
+            diagnosticOutput.text = if (hasDiagnostic && diagnosticRaw.isNotBlank()) diagnosticRaw
+                else "No se recibió el bloque de diagnóstico en esta ejecución."
+            diagnosticScroll.post { diagnosticScroll.scrollTo(0, 0) }
+        }
+        val lines = mainRaw.lines()
         val preview = lines.take(MAX_PREVIEW_LINES).joinToString("\n")
-        val clipped = lines.size > MAX_PREVIEW_LINES || raw.length > MAX_PREVIEW_CHARS
+        val clipped = lines.size > MAX_PREVIEW_LINES || mainRaw.length > MAX_PREVIEW_CHARS
         val safePreview = if (preview.length > MAX_PREVIEW_CHARS) preview.take(MAX_PREVIEW_CHARS) else preview
         val title = when (action) {
             EngineAction.ANALYZE -> "FUNCIONES Y DATOS ELF"
