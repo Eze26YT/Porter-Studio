@@ -382,39 +382,97 @@ class RizinGhidraActivity : Activity() {
 
     private data class FunctionEntry(val offset: Long, val name: String, val size: Long)
 
+    /**
+     * Rizin can emit ANSI terminal controls (for example ESC[2K) before JSON.
+     * Do not use indexOf('['): the '[' in an ANSI sequence is not the JSON array.
+     * Extract the first balanced top-level JSON array while respecting quoted strings.
+     */
+    private fun extractFunctionArray(raw: String): JSONArray? {
+        val withoutAnsi = raw
+            .replace(Regex("\u001B\\[[0-?]*[ -/]*[@-~]"), "")
+            .replace("\r", "")
+        val cleaned = withoutAnsi.filter { it == '\n' || it == '\t' || it >= ' ' }
+
+        var start = -1
+        for (i in cleaned.indices) {
+            if (cleaned[i] != '[') continue
+            var next = i + 1
+            while (next < cleaned.length && cleaned[next].isWhitespace()) next++
+            if (next < cleaned.length && (cleaned[next] == '{' || cleaned[next] == ']')) {
+                start = i
+                break
+            }
+        }
+        if (start < 0) return null
+
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (i in start until cleaned.length) {
+            val ch = cleaned[i]
+            if (inString) {
+                if (escaped) escaped = false
+                else if (ch == '\\') escaped = true
+                else if (ch == '"') inString = false
+                continue
+            }
+            when (ch) {
+                '"' -> inString = true
+                '[' -> depth++
+                ']' -> {
+                    depth--
+                    if (depth == 0) {
+                        return try {
+                            JSONArray(cleaned.substring(start, i + 1))
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
     private fun populateFunctions(raw: String) {
         functions.clear()
         selectedFunction = null
-        val start = raw.indexOf('[')
-        val end = raw.lastIndexOf(']')
-        if (start >= 0 && end > start) {
-            try {
-                val array = JSONArray(raw.substring(start, end + 1))
-                for (i in 0 until array.length()) {
-                    val item = array.optJSONObject(i) ?: continue
-                    val value = item.opt("offset")
-                    val offset = when (value) {
-                        is Number -> value.toLong()
-                        is String -> try { if (value.startsWith("0x", true)) value.substring(2).toLong(16) else value.toLong() } catch (_: Exception) { -1L }
-                        else -> -1L
-                    }
-                    if (offset < 0) continue
-                    val name = item.optString("name", "func_${offset.toString(16)}").ifBlank { "func_${offset.toString(16)}" }
-                    val size = item.optLong("size", 0L)
-                    functions.add(FunctionEntry(offset, name, size))
+        val array = extractFunctionArray(raw)
+        if (array != null) {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val value = item.opt("offset")
+                val offset = when (value) {
+                    is Number -> value.toLong()
+                    is String -> try {
+                        if (value.startsWith("0x", true)) value.substring(2).toLong(16)
+                        else value.toLong()
+                    } catch (_: Exception) { -1L }
+                    else -> -1L
                 }
-            } catch (_: Exception) { }
+                if (offset < 0) continue
+                val name = item.optString("name", "func_\${offset.toString(16)}")
+                    .ifBlank { "func_\${offset.toString(16)}" }
+                val size = item.optLong("size", 0L)
+                functions.add(FunctionEntry(offset, name, size))
+            }
         }
+
         functions.sortBy { it.offset }
         val entryIndex = functions.indexOfFirst { it.name == "entry0" }.let { if (it >= 0) it else 0 }
-        val labels = functions.map { fn -> "${fn.name}  ·  0x${fn.offset.toString(16).uppercase()}  ·  ${fn.size} B" }
+        val labels = functions.map { fn ->
+            "\${fn.name}  ·  0x\${fn.offset.toString(16).uppercase()}  ·  \${fn.size} B"
+        }
         functionSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).also {
             it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
         functionSpinner.isEnabled = functions.isNotEmpty()
         if (functions.isNotEmpty()) functionSpinner.setSelection(entryIndex)
-        functionLabel.text = if (functions.isEmpty()) "No se pudieron interpretar funciones. Revisa la salida de Rizin." else
-            "FUNCIONES DETECTADAS: ${functions.size} · selecciona una para analizarla"
+        functionLabel.text = if (functions.isEmpty()) {
+            "No se pudieron interpretar funciones. Revisa la salida de Rizin."
+        } else {
+            "FUNCIONES DETECTADAS: \${functions.size} · selecciona una para analizarla"
+        }
     }
 
     private enum class EngineAction { ANALYZE, DISASSEMBLE, DECOMPILE }
@@ -454,7 +512,7 @@ class RizinGhidraActivity : Activity() {
             EngineAction.DECOMPILE -> "s ${targetAddress}; pdg"
         }
         try {
-            val scriptText = "#!/bin/sh\nset -eu\nexec '$engine/run-rizin.sh' -q -A -c '$rizinCommand' '$guestBinary'\n"
+            val scriptText = "#!/bin/sh\nset -eu\nexec '$engine/run-rizin.sh' -q -e scr.color=0 -A -c '$rizinCommand' '$guestBinary'\n"
             script.writeText(scriptText)
             check(script.setExecutable(true, false)) { "No se pudo marcar el script de análisis como ejecutable." }
         } catch (error: Exception) {
