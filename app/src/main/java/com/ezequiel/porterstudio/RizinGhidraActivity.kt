@@ -166,7 +166,7 @@ class RizinGhidraActivity : Activity() {
             isFillViewport = true
             isVerticalScrollBarEnabled = true
             isScrollbarFadingEnabled = false
-            scrollbarFadeDuration = 0
+            scrollBarFadeDuration = 0
             scrollBarStyle = View.SCROLLBARS_INSIDE_INSET
             verticalScrollbarPosition = View.SCROLLBAR_POSITION_RIGHT
         }
