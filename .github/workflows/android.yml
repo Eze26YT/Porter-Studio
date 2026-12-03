@@ -59,7 +59,7 @@ jobs:
           cd "${{ runner.temp }}/porter-rizin-ghidra" && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip" .
           sha256sum "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip" | awk '{print $1}' > "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.sha256"
           test -s "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip"
-          du -h app/src/main/assets/porter-bundled/*
+          du -h "$GITHUB_WORKSPACE"/app/src/main/assets/porter-bundled/*
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
