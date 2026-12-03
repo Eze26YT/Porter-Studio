@@ -112,6 +112,17 @@ jobs:
           test "$ACTUAL_GHIDRA" = "$EXPECTED_GHIDRA"
           test -f "$RZ_GHIDRA_SOURCE/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/architecture.cc"
 
+      - name: Apply temporary stack-variable diagnostics
+        run: |
+          set -euo pipefail
+          PATCH_FILE="$GITHUB_WORKSPACE/tools/rz-ghidra/patches/0002-stack-variable-diagnostics.patch"
+          git -C "$RZ_GHIDRA_SOURCE" apply --check "$PATCH_FILE"
+          git -C "$RZ_GHIDRA_SOURCE" apply "$PATCH_FILE"
+          git -C "$RZ_GHIDRA_SOURCE" diff --check
+          grep -Fq 'PORTER_DIAG_IMPORT' "$RZ_GHIDRA_SOURCE/src/RizinScope.cpp"
+          grep -Fq 'PORTER_DIAG_UNMAP' "$RZ_GHIDRA_SOURCE/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc"
+          grep -Fq 'PORTER_DIAG_OVERLAP' "$RZ_GHIDRA_SOURCE/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc"
+
       - name: Configure rz-ghidra against the Rizin SDK
         run: |
           RIZIN_CONFIG="$(find "$RIZIN_PREFIX" -type f -name RizinConfig.cmake -print -quit)"

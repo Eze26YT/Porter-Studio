@@ -89,3 +89,14 @@ cmake -S . -B build \
 - The workflow does not build the standalone Ghidra Headless worker image used
   by the separate backend runner.
 - Running the workflow does not compile or install anything on the device.
+
+
+## Temporary stack-variable diagnostics (0.3.6)
+
+The ARM64 build applies `patches/0002-stack-variable-diagnostics.patch` after initializing the pinned Ghidra submodule. It adds temporary warning records to the decompiler output:
+
+- `PORTER_DIAG_IMPORT`: each Rizin variable imported into the Ghidra scope, including address, size, argument status, type-lock status, category, and datatype.
+- `PORTER_DIAG_UNMAP`: each stack range Ghidra attempts to mark as unmapped.
+- `PORTER_DIAG_OVERLAP`: each imported symbol overlapping that range, including flags, category, and whether the type is locked.
+
+These records are diagnostic only; they do not change variable mapping decisions. They intentionally appear in the pseudocode warning output and should be removed after the cause is identified.

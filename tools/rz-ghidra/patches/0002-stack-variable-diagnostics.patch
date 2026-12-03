@@ -1,0 +1,68 @@
+diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
+--- a/src/RizinScope.cpp
++++ b/src/RizinScope.cpp
+@@ -252,6 +252,22 @@
+ 			typelock = false;
+ 		}
+ 
++		// Temporary Porter Studio diagnostics: record the exact imported
++		// variable range and the lock/category sent to Ghidra.
++		{
++			std::stringstream porterDiag;
++			porterDiag << "PORTER_DIAG_IMPORT"
++				<< " name=" << to_string(var->name)
++				<< " offset=0x" << std::hex << addr.getOffset()
++				<< std::dec << " size=" << type->getSize()
++				<< " arg=" << (rz_analysis_var_is_arg(var) ? "true" : "false")
++				<< " typelock=" << (typelock ? "true" : "false")
++				<< " category=" << (rz_analysis_var_is_arg(var) ? 0 : -1)
++				<< " type=" << type->getName();
++			arch->addWarning(porterDiag.str());
++		}
++
+ 		int4 paramIndex = -1;
+ 		if(rz_analysis_var_is_arg(var))
+ 		{
+diff --git a/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc b/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc
+--- a/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc
++++ b/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ #include "varmap.hh"
++#include <sstream>
+ #include "funcdata.hh"
+ 
+ namespace ghidra {
+@@ -540,6 +541,16 @@
+   }
+   Address addr(space,first);
++  // Temporary Porter Studio diagnostics: record each request to unmap a
++  // stack range before Ghidra checks for a conflicting imported symbol.
++  {
++    std::ostringstream porterDiag;
++    porterDiag << "PORTER_DIAG_UNMAP"
++               << " space=" << spc->getName()
++               << " first=0x" << std::hex << first
++               << std::dec << " size=" << sz
++               << " parameter=" << (parameter ? "true" : "false");
++    fd->warningHeader(porterDiag.str());
++  }
+ 				// Remove any symbols under range
+   SymbolEntry *overlap = findOverlap(addr,sz);
+   while(overlap != (SymbolEntry *)0) { // For every overlapping entry
+     Symbol *sym = overlap->getSymbol();
++    {
++      std::ostringstream porterDiag;
++      porterDiag << "PORTER_DIAG_OVERLAP"
++                 << " name=" << sym->getName()
++                 << " offset=0x" << std::hex << overlap->getAddr().getOffset()
++                 << " size=" << std::dec << overlap->getSize()
++                 << " flags=0x" << std::hex << sym->getFlags()
++                 << std::dec << " category=" << sym->getCategory()
++                 << " typelock=" << ((sym->getFlags() & Varnode::typelock) ? "true" : "false");
++      fd->warningHeader(porterDiag.str());
++    }
+     if ((sym->getFlags()&Varnode::typelock)!=0) {
+       // If the symbol and the use are both as parameters
+       // this is likely the special case of a shared return call sharing the parameter
