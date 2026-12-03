@@ -591,9 +591,9 @@ class RizinGhidraActivity : Activity() {
             val guestOutput = "/root/porter-studio-jobs/${jobDir.name}/functions.json"
             val outputRedirect = if (action == EngineAction.ANALYZE) " > '$guestOutput'" else ""
             val variableCapture = if (action == EngineAction.DECOMPILE) {
-                val guestVariables = "/root/porter-studio-jobs/\${jobDir.name}/function_vars.json"
-                val guestVariablesErrors = "/root/porter-studio-jobs/\${jobDir.name}/function_vars.stderr"
-                "if ! '$engine/run-rizin.sh' -q -e scr.color=0 -A -c 's \${targetAddress}; afvlj' '$guestBinary' > '$guestVariables' 2> '$guestVariablesErrors'; then\n" +
+                val guestVariables = "/root/porter-studio-jobs/${jobDir.name}/function_vars.json"
+                val guestVariablesErrors = "/root/porter-studio-jobs/${jobDir.name}/function_vars.stderr"
+                "if ! '$engine/run-rizin.sh' -q -e scr.color=0 -A -c 's ${targetAddress}; afvlj' '$guestBinary' > '$guestVariables' 2> '$guestVariablesErrors'; then\n" +
                     "  echo 'PORTER_VARIABLE_CAPTURE_FAILED' > '$guestVariables'\nfi\n"
             } else ""
             val scriptText = "#!/bin/sh\nset -eu\n" + variableCapture +
