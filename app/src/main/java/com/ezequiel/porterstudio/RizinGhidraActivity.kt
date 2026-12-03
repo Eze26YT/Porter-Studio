@@ -190,8 +190,18 @@ class RizinGhidraActivity : Activity() {
         root.addView(tabs, LinearLayout.LayoutParams(-1, dp(48)))
         root.addView(resultHeader, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         root.addView(resultSummary, LinearLayout.LayoutParams(-1, -2))
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
-        setContentView(root)
+        // Keep an independently scrollable results panel inside the scrollable full section.
+        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(380)).apply { topMargin = dp(6) })
+        val sectionScroll = ScrollView(this).apply {
+            addView(root)
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            scrollBarFadeDuration = 0
+            scrollBarStyle = View.SCROLLBARS_INSIDE_INSET
+            verticalScrollbarPosition = View.SCROLLBAR_POSITION_RIGHT
+        }
+        setContentView(sectionScroll)
     }
 
     private fun makeActionButton(label: String, action: () -> Unit): Button =
