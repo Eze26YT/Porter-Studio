@@ -161,7 +161,15 @@ class RizinGhidraActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             setBackgroundColor(0xFF17232D.toInt())
         }
-        val scroll = ScrollView(this).apply { addView(output); isFillViewport = true }
+        val scroll = ScrollView(this).apply {
+            addView(output)
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            scrollbarFadeDuration = 0
+            scrollBarStyle = View.SCROLLBARS_INSIDE_INSET
+            verticalScrollbarPosition = View.SCROLLBAR_POSITION_RIGHT
+        }
         root.addView(title)
         root.addView(subtitle)
         root.addView(selectedLabel, LinearLayout.LayoutParams(-1, -2))
