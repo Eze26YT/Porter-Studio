@@ -25,7 +25,7 @@ diff --git a/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.c
 +    fd->warningHeader(porterDiag.str());
 +  }
  				// Remove any symbols under range
-@@ -530,2 +538,10 @@
+@@ -530,2 +538,11 @@
      Symbol *sym = overlap->getSymbol();
 +    {
 +      std::ostringstream porterDiag;
