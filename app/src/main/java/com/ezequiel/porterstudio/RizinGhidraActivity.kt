@@ -32,6 +32,7 @@ class RizinGhidraActivity : Activity() {
     private lateinit var disassembleButton: Button
     private lateinit var decompileButton: Button
     private lateinit var resultSummary: TextView
+    private lateinit var resultHeader: TextView
     private lateinit var functionSpinner: Spinner
     private lateinit var functionLabel: TextView
     private val functions = mutableListOf<FunctionEntry>()
@@ -39,6 +40,8 @@ class RizinGhidraActivity : Activity() {
     private val resultTabs = mutableMapOf<EngineAction, Button>()
     private val results = mutableMapOf<EngineAction, String>()
     private val resultFunctionNames = mutableMapOf<EngineAction, String>()
+    private val resultFunctionAddresses = mutableMapOf<EngineAction, Long>()
+    private var activeResultAction: EngineAction? = null
     private var selectedBinary: File? = null
     private var selectedDisplayName: String = ""
 
@@ -128,16 +131,25 @@ class RizinGhidraActivity : Activity() {
                     val fn = selectedFunction
                     functionLabel.text = if (fn == null) "FUNCIÓN SELECCIONADA: ninguna" else
                         "FUNCIÓN: ${fn.name} · 0x${fn.offset.toString(16).uppercase()} · ${fn.size} bytes"
+                    if (::resultSummary.isInitialized) updateResultSummary()
                 }
             }
         }
         disassembleButton = makeActionButton("DESENSAMBLAR FUNCIÓN SELECCIONADA") { runEngine(EngineAction.DISASSEMBLE) }
         decompileButton = makeActionButton("DESCOMPILAR FUNCIÓN · GHIDRA") { runEngine(EngineAction.DECOMPILE) }
-        resultSummary = TextView(this).apply {
-            text = "RESULTADOS\nAún no hay operaciones ejecutadas."
+        resultHeader = TextView(this).apply {
+            text = "PANEL DE RESULTADOS · elige una pestaña cuando haya datos disponibles"
             textSize = 12f
-            setTextColor(0xFF55D6BE.toInt())
-            setPadding(dp(4), dp(10), dp(4), dp(6))
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFE7EEF4.toInt())
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(0xFF1B2935.toInt())
+        }
+        resultSummary = TextView(this).apply {
+            text = "ESTADO DE RESULTADOS\nAún no hay operaciones ejecutadas."
+            textSize = 11f
+            setTextColor(0xFF9FB2C1.toInt())
+            setPadding(dp(4), dp(8), dp(4), dp(6))
         }
         setBusy(false)
         output = TextView(this).apply {
@@ -168,6 +180,7 @@ class RizinGhidraActivity : Activity() {
         addResultTab(tabs, EngineAction.DISASSEMBLE, "ASM")
         addResultTab(tabs, EngineAction.DECOMPILE, "GHIDRA")
         root.addView(tabs, LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(resultHeader, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         root.addView(resultSummary, LinearLayout.LayoutParams(-1, -2))
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
         setContentView(root)
@@ -185,11 +198,25 @@ class RizinGhidraActivity : Activity() {
             setOnClickListener { showResult(action) }
         }
         resultTabs[action] = tab
+        styleResultTab(action)
         parent.addView(tab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
+    }
+
+    private fun styleResultTab(action: EngineAction) {
+        val tab = resultTabs[action] ?: return
+        val active = activeResultAction == action
+        tab.isSelected = active
+        tab.setTextColor(if (active) 0xFF071B1B.toInt() else 0xFFB7C7D3.toInt())
+        tab.setBackgroundColor(if (active) 0xFF55D6BE.toInt() else 0xFF1B2935.toInt())
+    }
+
+    private fun refreshResultTabStyles() {
+        for (action in resultTabs.keys) styleResultTab(action)
     }
 
     private fun showResult(action: EngineAction) {
         val raw = results[action] ?: return
+        activeResultAction = action
         val lines = raw.lines()
         val preview = lines.take(MAX_PREVIEW_LINES).joinToString("\n")
         val clipped = lines.size > MAX_PREVIEW_LINES || raw.length > MAX_PREVIEW_CHARS
@@ -199,10 +226,19 @@ class RizinGhidraActivity : Activity() {
             EngineAction.DISASSEMBLE -> "DESENSAMBLADO · ${resultFunctionNames[action] ?: "FUNCIÓN"}"
             EngineAction.DECOMPILE -> "PSEUDOCÓDIGO · ${resultFunctionNames[action] ?: "GHIDRA"}"
         }
-        output.text = "$title\nARCHIVO: $selectedDisplayName\nLíneas recibidas: ${lines.size}" +
+        val functionName = resultFunctionNames[action]
+        val functionAddress = resultFunctionAddresses[action]
+        val context = if (action == EngineAction.ANALYZE) {
+            "Funciones detectadas: ${functions.size}"
+        } else {
+            "Función: ${functionName ?: "N/D"} · Dirección: ${functionAddress?.let { "0x${it.toString(16).uppercase()}" } ?: "N/D"}"
+        }
+        resultHeader.text = "$title\n$context\nMotor: ${if (action == EngineAction.DECOMPILE) "Ghidra" else "Rizin"}"
+        output.text = "$title\nARCHIVO: $selectedDisplayName\n$context\nLíneas recibidas: ${lines.size}" +
             (if (clipped) "\nVista resumida: se muestran las primeras $MAX_PREVIEW_LINES líneas. El resultado completo permanece guardado durante esta sesión." else "") +
             "\n\n" + safePreview
         resultTabs[action]?.isEnabled = true
+        refreshResultTabStyles()
     }
 
     private fun updateResultSummary() {
@@ -213,13 +249,25 @@ class RizinGhidraActivity : Activity() {
         )
         resultSummary.text = buildString {
             append("ESTADO DE RESULTADOS\n")
+            val current = selectedFunction
+            if (current != null) append("Selección actual: ${current.name} · 0x${current.offset.toString(16).uppercase()}\n")
             for ((action, label) in labels) {
                 val raw = results[action]
                 append(label).append(": ")
-                append(if (raw == null) "Pendiente" else "${raw.lines().size} líneas recibidas")
+                if (raw == null) {
+                    append("Pendiente")
+                } else {
+                    append("${raw.lines().size} líneas")
+                    val name = resultFunctionNames[action]
+                    val address = resultFunctionAddresses[action]
+                    if (name != null && address != null) {
+                        append(" · $name @ 0x${address.toString(16).uppercase()}")
+                        if (current != null && current.offset != address) append(" (otra función)")
+                    }
+                }
                 appendLine()
             }
-            append("Toca una pestaña para consultar cada resultado.")
+            append("Los paneles ASM y GHIDRA son independientes; cada uno identifica la función que analizó.")
         }
     }
 
@@ -237,6 +285,9 @@ class RizinGhidraActivity : Activity() {
         selectedFunction = null
         results.clear()
         resultFunctionNames.clear()
+        resultFunctionAddresses.clear()
+        activeResultAction = null
+        if (::resultHeader.isInitialized) resultHeader.text = "PANEL DE RESULTADOS · elige una pestaña cuando haya datos disponibles"
         if (::functionSpinner.isInitialized) {
             functionSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, emptyList<String>())
             functionSpinner.isEnabled = false
@@ -244,6 +295,7 @@ class RizinGhidraActivity : Activity() {
         if (::functionLabel.isInitialized) functionLabel.text = "FUNCIÓN SELECCIONADA: analiza primero el ejecutable"
         if (::resultSummary.isInitialized) resultSummary.text = "RESULTADOS\nAún no hay operaciones ejecutadas."
         for (tab in resultTabs.values) tab.isEnabled = false
+        refreshResultTabStyles()
     }
 
     /**
@@ -553,8 +605,14 @@ class RizinGhidraActivity : Activity() {
             } else commandResult
             runOnUiThread {
                 results[action] = result
-                if (action == EngineAction.ANALYZE) populateFunctions(result)
-                else resultFunctionNames[action] = targetFunction?.name ?: "FUNCIÓN"
+                if (action == EngineAction.ANALYZE) {
+                    populateFunctions(result)
+                    resultFunctionNames.remove(action)
+                    resultFunctionAddresses.remove(action)
+                } else {
+                    resultFunctionNames[action] = targetFunction?.name ?: "FUNCIÓN"
+                    targetFunction?.let { resultFunctionAddresses[action] = it.offset }
+                }
                 updateResultSummary()
                 resultTabs[action]?.isEnabled = true
                 showResult(action)
