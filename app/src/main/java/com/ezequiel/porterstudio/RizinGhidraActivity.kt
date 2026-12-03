@@ -570,7 +570,11 @@ class RizinGhidraActivity : Activity() {
             EngineAction.DISASSEMBLE -> "disassemble.sh"
             EngineAction.DECOMPILE -> "decompile.sh"
         })
-        val targetFunction = selectedFunction
+        // Read the Spinner's live position at click time instead of trusting a cached callback value.
+        // This prevents Ghidra/Rizin from reusing the previously selected function if the selection
+        // callback has not yet synchronized selectedFunction.
+        val targetFunction = if (action == EngineAction.ANALYZE) null else
+            functions.getOrNull(functionSpinner.selectedItemPosition).also { selectedFunction = it }
         if (action != EngineAction.ANALYZE && targetFunction == null) {
             output.text = "PRIMERO ANALIZA EL EJECUTABLE\n\nSelecciona una función detectada antes de desensamblarla o descompilarla."
             return
