@@ -553,8 +553,8 @@ Java_com_ezequiel_porterstudio_NativeRuntimeProbeActivity_nativeProbeProotComman
         argv[ai++] = (char *) "porter-proot";
         argv[ai++] = (char *) "-0"; /* Simulate root inside Debian so dpkg/apt can manage packages. */
         argv[ai++] = (char *) "-l"; /* Emulate hard links as symlinks on Android app-private storage. */
-        argv[ai++] = (char *) "-v";
-        argv[ai++] = (char *) "2";
+        /* Keep normal command output clean: verbose PRoot tracing can flood
+           the bounded capture buffer and truncate the JSON emitted by Rizin. */
         argv[ai++] = (char *) "-r";
         argv[ai++] = (char *) rootfs;
         if (bind_system == JNI_TRUE) {
