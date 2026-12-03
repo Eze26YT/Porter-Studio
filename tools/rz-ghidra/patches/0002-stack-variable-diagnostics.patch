@@ -1,13 +1,9 @@
 diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
 --- a/src/RizinScope.cpp
 +++ b/src/RizinScope.cpp
-@@ -292,3 +292,4 @@
- 			typelock = false;
- 		}
- 
-+		arch->addWarning("PORTER_DIAG_IMPORT name=" + to_string(var->name) + " offset=" + to_string(addr.getOffset()) + " size=" + to_string(type->getSize()) + " arg=" + (rz_analysis_var_is_arg(var) ? "true" : "false") + " typelock=" + (typelock ? "true" : "false") + " type=" + type->getName());
+@@ -295,1 +295,2 @@
  		int4 paramIndex = -1;
- 		if(rz_analysis_var_is_arg(var))
++		arch->addWarning("PORTER_DIAG_IMPORT name=" + to_string(var->name) + " offset=" + to_string(addr.getOffset()) + " size=" + to_string(type->getSize()) + " arg=" + (rz_analysis_var_is_arg(var) ? "true" : "false") + " typelock=" + (typelock ? "true" : "false") + " type=" + type->getName());
 diff --git a/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc b/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc
 --- a/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc
 +++ b/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc
