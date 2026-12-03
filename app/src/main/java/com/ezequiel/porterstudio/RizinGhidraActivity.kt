@@ -451,8 +451,8 @@ class RizinGhidraActivity : Activity() {
                     else -> -1L
                 }
                 if (offset < 0) continue
-                val name = item.optString("name", "func_\${offset.toString(16)}")
-                    .ifBlank { "func_\${offset.toString(16)}" }
+                val name = item.optString("name", "func_${offset.toString(16)}")
+                    .ifBlank { "func_${offset.toString(16)}" }
                 val size = item.optLong("size", 0L)
                 functions.add(FunctionEntry(offset, name, size))
             }
@@ -461,7 +461,7 @@ class RizinGhidraActivity : Activity() {
         functions.sortBy { it.offset }
         val entryIndex = functions.indexOfFirst { it.name == "entry0" }.let { if (it >= 0) it else 0 }
         val labels = functions.map { fn ->
-            "\${fn.name}  ·  0x\${fn.offset.toString(16).uppercase()}  ·  \${fn.size} B"
+            "${fn.name}  ·  0x${fn.offset.toString(16).uppercase()}  ·  ${fn.size} B"
         }
         functionSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).also {
             it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -471,7 +471,7 @@ class RizinGhidraActivity : Activity() {
         functionLabel.text = if (functions.isEmpty()) {
             "No se pudieron interpretar funciones. Revisa la salida de Rizin."
         } else {
-            "FUNCIONES DETECTADAS: \${functions.size} · selecciona una para analizarla"
+            "FUNCIONES DETECTADAS: ${functions.size} · selecciona una para analizarla"
         }
     }
 
