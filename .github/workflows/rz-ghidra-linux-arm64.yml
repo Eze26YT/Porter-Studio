@@ -165,7 +165,9 @@ jobs:
           cat > "$STAGE_DIR/run-rizin.sh" <<'EOF'
           #!/bin/sh
           set -eu
-          ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+          SCRIPT_DIR=${0%/*}
+          [ "$SCRIPT_DIR" = "$0" ] && SCRIPT_DIR=.
+          ROOT="$(CDPATH= cd -- "$SCRIPT_DIR" && pwd)"
           export LD_LIBRARY_PATH="$ROOT/rizin/lib:$ROOT/rizin/lib/aarch64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           export SLEIGHHOME="$ROOT/lib/rizin/plugins/rz_ghidra_sleigh"
           exec "$ROOT/rizin/bin/rizin" -l "$ROOT/lib/rizin/plugins/core_ghidra.so" "$@"
