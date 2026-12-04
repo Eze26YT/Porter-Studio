@@ -135,3 +135,14 @@ diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
  
  		auto addr = addrForVar(var, rz_analysis_var_is_arg(var) /* Already emitted this warning before */);
  		if(addr.isInvalid())
+
+@@ -132,6 +132,12 @@ FunctionSymbol *RizinScope::registerFunction(RzAnalysisFunction *fcn) const
+ 	}
+ 
++	// Imported functions are external symbols. Do not model their PLT stubs as
++	// ordinary function bodies: doing so makes Ghidra decompile the indirect
++	// branch (for example AArch64 `br x17`) as a possible jump table.
++	if (fcn->type == RZ_ANALYSIS_FCN_TYPE_IMP)
++		return cache->addFunction(Address(arch->getDefaultCodeSpace(), fcn->addr), fcn_name);
++
+ 	auto functionElement = child(&doc, "function", {
