@@ -112,14 +112,15 @@ jobs:
           test "$ACTUAL_GHIDRA" = "$EXPECTED_GHIDRA"
           test -f "$RZ_GHIDRA_SOURCE/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/architecture.cc"
 
-      - name: Apply temporary stack-variable diagnostics
+      - name: Verify production decompiler has no temporary diagnostics
         run: |
           set -euo pipefail
-          python3 tools/rz-ghidra/apply-diagnostics.py "$RZ_GHIDRA_SOURCE"
-          git -C "$RZ_GHIDRA_SOURCE" diff --check
-          grep -Fq 'PORTER_DIAG_IMPORT' "$RZ_GHIDRA_SOURCE/src/RizinScope.cpp"
-          grep -Fq 'PORTER_DIAG_UNMAP' "$RZ_GHIDRA_SOURCE/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc"
-          grep -Fq 'PORTER_DIAG_OVERLAP' "$RZ_GHIDRA_SOURCE/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc"
+          if grep -R -n 'PORTER_DIAG_' \
+            "$RZ_GHIDRA_SOURCE/src" \
+            "$RZ_GHIDRA_SOURCE/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp"; then
+            echo "Temporary Porter diagnostics must not enter the production engine." >&2
+            exit 1
+          fi
 
       - name: Configure rz-ghidra against the Rizin SDK
         run: |
