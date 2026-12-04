@@ -77,7 +77,7 @@ class RizinGhidraActivity : Activity() {
             chooseButton.isEnabled = false
             return
         }
-        val engine = File(rootfs, "opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64-diag1")
+        val engine = File(rootfs, "opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64-diag2")
         if (!File(engine, "run-rizin.sh").isFile ||
             !File(engine, "rizin/bin/rizin").isFile ||
             !File(engine, "lib/rizin/plugins/core_ghidra.so").isFile) {
@@ -369,9 +369,9 @@ class RizinGhidraActivity : Activity() {
      */
     private fun prepareBundledRizin() {
         val rootfs = File(filesDir, "porter-linux/rootfs")
-        val source = File(rootfs, "opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64-diag1/rizin/bin/rizin")
+        val source = File(rootfs, "opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64-diag2/rizin/bin/rizin")
         if (!source.isFile || !source.canRead()) {
-            output.text = "NO SE ENCONTRÓ EL EJECUTABLE RIZIN\n\nRuta esperada dentro de Debian:\n/opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64-diag1/rizin/bin/rizin"
+            output.text = "NO SE ENCONTRÓ EL EJECUTABLE RIZIN\n\nRuta esperada dentro de Debian:\n/opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64-diag2/rizin/bin/rizin"
             return
         }
         setBusy(true)
@@ -610,7 +610,7 @@ class RizinGhidraActivity : Activity() {
             return
         }
         val jobDir = binary.parentFile ?: return
-        val engine = "/opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64-diag1"
+        val engine = "/opt/porter-engines/rizin-ghidra/0.9.1-ghidra-0.9.0-arm64-diag2"
         val guestBinary = "/root/porter-studio-jobs/${jobDir.name}/${binary.name}"
         val script = File(jobDir, when (action) {
             EngineAction.ANALYZE -> "analyze.sh"
