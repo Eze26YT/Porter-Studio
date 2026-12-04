@@ -115,9 +115,7 @@ jobs:
       - name: Apply temporary stack-variable diagnostics
         run: |
           set -euo pipefail
-          PATCH_FILE="$GITHUB_WORKSPACE/tools/rz-ghidra/patches/0002-stack-variable-diagnostics.patch"
-          git -C "$RZ_GHIDRA_SOURCE" apply --check "$PATCH_FILE"
-          git -C "$RZ_GHIDRA_SOURCE" apply "$PATCH_FILE"
+          python3 tools/rz-ghidra/apply-diagnostics.py "$RZ_GHIDRA_SOURCE"
           git -C "$RZ_GHIDRA_SOURCE" diff --check
           grep -Fq 'PORTER_DIAG_IMPORT' "$RZ_GHIDRA_SOURCE/src/RizinScope.cpp"
           grep -Fq 'PORTER_DIAG_UNMAP' "$RZ_GHIDRA_SOURCE/ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc"
