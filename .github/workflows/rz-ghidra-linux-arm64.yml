@@ -183,7 +183,7 @@ jobs:
           exec "$ROOT/rizin/bin/rizin" -l "$ROOT/lib/rizin/plugins/core_ghidra.so" "$@"
           EOF
           chmod 755 "$STAGE_DIR/run-rizin.sh"
-          printf '%s\\n' 'runtime_bundle=rizin/bin+rizin/lib+rizin/share' >> "$STAGE_DIR/BUILD-INFO.txt"
+          printf '%s\n' 'runtime_bundle=rizin/bin+rizin/lib+rizin/share' >> "$STAGE_DIR/BUILD-INFO.txt"
           test -x "$STAGE_DIR/rizin/bin/rizin"
 
       - name: Bundle non-glibc runtime dependencies for offline Debian use
@@ -252,12 +252,12 @@ jobs:
               -l "$STAGE_DIR/lib/rizin/plugins/core_ghidra.so" \
               -q -A -c 's main; pdg' "$TEST_ELF" 2>&1
           )"
-          printf '%s\\n' "$OUTPUT"
+          printf '%s\n' "$OUTPUT"
           if grep -Eiq 'Could not recover jumptable|Treating indirect jump as call' <<<"$OUTPUT"; then
             echo "Imported PLT call still reaches the indirect-branch decompilation path." >&2
             exit 1
           fi
-          if ! grep -Eq 'puts\\(' <<<"$OUTPUT"; then
+          if ! grep -Eq 'puts\(' <<<"$OUTPUT"; then
             echo "The imported puts symbol was not preserved in main pseudocode." >&2
             exit 1
           fi
