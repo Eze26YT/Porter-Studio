@@ -46,7 +46,8 @@ git -C "$WORK_DIR" apply "$PATCH_FILE"
 echo "=== Verifying patched source ==="
 grep -Fq 'get_filename_component(sleigh_name "${slaspec_file}" NAME_WLE)' "$WORK_DIR/ghidra/CMakeLists.txt"
 grep -Fq 'ProtoModel *proto = fcn->cc ? arch->protoModelFromRizinCC(fcn->cc) : arch->defaultfp;' "$WORK_DIR/src/RizinScope.cpp"
-grep -Fq 'if (fcn->type == RZ_ANALYSIS_FCN_TYPE_IMP)' "$WORK_DIR/src/RizinScope.cpp"
+grep -Fq 'const bool isImported = fcn->type == RZ_ANALYSIS_FCN_TYPE_IMP ||' "$WORK_DIR/src/RizinScope.cpp"
+grep -Fq 'strncmp(fcn->name, "sym.imp."' "$WORK_DIR/src/RizinScope.cpp"
 git -C "$WORK_DIR" diff --check
 
 echo "=== Patch integration successful ==="
