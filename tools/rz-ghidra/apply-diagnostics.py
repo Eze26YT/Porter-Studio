@@ -3,6 +3,10 @@
 from pathlib import Path
 import sys
 
+if __import__("os").environ.get("PORTER_ENABLE_STACK_DIAGNOSTICS") != "1":
+    print("PORTER stack diagnostics are disabled by default; set PORTER_ENABLE_STACK_DIAGNOSTICS=1 to opt in.")
+    raise SystemExit(0)
+
 root = Path(sys.argv[1])
 rizin_scope = root / "src/RizinScope.cpp"
 varmap = root / "ghidra/ghidra/Ghidra/Features/Decompiler/src/decompile/cpp/varmap.cc"
