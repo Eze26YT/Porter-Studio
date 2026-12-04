@@ -20,7 +20,7 @@ internal object RizinGhidraPackageImporter {
     private const val MAX_ARCHIVE_BYTES = 128L * 1024L * 1024L
     private const val MAX_EXTRACTED_BYTES = 1024L * 1024L * 1024L
     private const val MAX_ENTRIES = 100_000
-    private const val ENGINE_VERSION = "0.9.1-ghidra-0.9.0-arm64-diag1"
+    private const val ENGINE_VERSION = "0.9.1-ghidra-0.9.0-arm64-diag2"
 
     data class ImportReport(
         val archivePath: String,
@@ -122,7 +122,7 @@ internal object RizinGhidraPackageImporter {
         require(downloads.isDirectory || downloads.mkdirs()) {
             "No se pudo preparar el almacenamiento privado."
         }
-        val archive = File(downloads, "bundled-rizin-ghidra-linux-arm64-diag1.zip")
+        val archive = File(downloads, "bundled-rizin-ghidra-linux-arm64-diag2.zip")
         val expectedHash = context.assets.open("porter-bundled/rizin-ghidra-linux-arm64.sha256")
             .bufferedReader(Charsets.UTF_8).use { it.readText().trim().lowercase() }
         require(expectedHash.matches(Regex("^[a-f0-9]{64}$"))) {
