@@ -121,13 +121,17 @@ diff --git a/ghidra/CMakeLists.txt b/ghidra/CMakeLists.txt
 diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
 --- a/src/RizinScope.cpp
 +++ b/src/RizinScope.cpp
-@@ -134,3 +134,9 @@ FunctionSymbol *RizinScope::registerFunction(RzAnalysisFunction *fcn) const
+@@ -134,3 +134,11 @@ FunctionSymbol *RizinScope::registerFunction(RzAnalysisFunction *fcn) const
  	}
  
 +	// Imported functions are external symbols. Do not model their PLT stubs as
 +	// ordinary function bodies: doing so makes Ghidra decompile the indirect
 +	// branch (for example AArch64 `br x17`) as a possible jump table.
-+	if (fcn->type == RZ_ANALYSIS_FCN_TYPE_IMP)
++	// Rizin may normalize sym.* function types to SYM after global analysis,
++	// so retain the explicit import-name check as a fallback.
++	const bool isImported = fcn->type == RZ_ANALYSIS_FCN_TYPE_IMP ||
++		(fcn->name && !strncmp(fcn->name, "sym.imp.", sizeof("sym.imp.") - 1));
++	if (isImported)
 +		return cache->addFunction(Address(arch->getDefaultCodeSpace(), fcn->addr), fcn_name);
 +
  	auto functionElement = child(&doc, "function", {
