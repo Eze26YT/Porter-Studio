@@ -1,0 +1,152 @@
+diff --git a/ghidra/CMakeLists.txt b/ghidra/CMakeLists.txt
+--- a/ghidra/CMakeLists.txt
++++ b/ghidra/CMakeLists.txt
+@@ -256,31 +256,84 @@
+-if(BUILD_SLASPECS)
+-	file(GLOB_RECURSE SLASPEC_FILES "ghidra/Ghidra/Processors/*.slaspec")
+-	file(GLOB_RECURSE CPEC_FILES "ghidra/Ghidra/Processors/*.cspec")
+-	file(GLOB_RECURSE LDEFS_FILES "ghidra/Ghidra/Processors/*.ldefs")
+-	file(GLOB_RECURSE PSPEC_FILES "ghidra/Ghidra/Processors/*.pspec")
+-	set(SLAFILES "")
+-	set(SLEIGH_BASE "${CMAKE_CURRENT_BINARY_DIR}/sleigh")
+-	file(MAKE_DIRECTORY "${SLEIGH_BASE}")
+-	foreach(slaspec ${SLASPEC_FILES})
+-		get_filename_component(sleigh_name "${slaspec}" NAME_WE)
+-		get_filename_component(sleigh_dir "${slaspec}" DIRECTORY)
+-		set(sla_file "${SLEIGH_BASE}/${sleigh_name}.sla")
+-		add_custom_command(OUTPUT "${sla_file}"
+-				COMMAND sleighc "${slaspec}" "${sla_file}"
+-				MAIN_DEPENDENCY "${slaspec}"
+-				WORKING_DIRECTORY "${sleigh_dir}"
+-				DEPENDS sleighc)
+-		list(APPEND SLAFILES "${sla_file}")
+-	endforeach()
+-	add_custom_target(sla ALL DEPENDS ${SLAFILES})
+-	set(SLEIGH_INSTALL_DEST "${RIZIN_INSTALL_PLUGDIR}/rz_ghidra_sleigh")
+-	install(FILES ${SLAFILES} ${CPEC_FILES} ${LDEFS_FILES} ${PSPEC_FILES} DESTINATION "${SLEIGH_INSTALL_DEST}")
+-	if(IS_ABSOLUTE "${SLEIGH_INSTALL_DEST}")
+-		set(SLEIGHHOME_DEFAULT "${SLEIGH_INSTALL_DEST}")
+-	else()
+-		set(SLEIGHHOME_DEFAULT "${CMAKE_INSTALL_PREFIX}/${SLEIGH_INSTALL_DEST}")
+-	endif()
+-else()
+-	unset(SLEIGHHOME_DEFAULT)
+-endif()
+-set(SLEIGHHOME_DEFAULT "${SLEIGHHOME_DEFAULT}" PARENT_SCOPE)
++if(BUILD_SLASPECS)
++	# Limit the Sleigh catalog to selected processor families.
++	set(RZ_GHIDRA_PROCESSORS "AARCH64;ARM;x86;MIPS;RISCV;PowerPC;Dalvik;JVM"
++		CACHE STRING "Ghidra processor directories to include in the Sleigh catalog")
++	if(NOT RZ_GHIDRA_PROCESSORS)
++		message(FATAL_ERROR "BUILD_SLASPECS is ON but RZ_GHIDRA_PROCESSORS is empty")
++	endif()
++
++	set(SLAFILES "")
++	set(CPEC_FILES "")
++	set(LDEFS_FILES "")
++	set(PSPEC_FILES "")
++	set(SLEIGH_BASE "${CMAKE_CURRENT_BINARY_DIR}/sleigh")
++	set(SLEIGH_INSTALL_DEST "${RIZIN_INSTALL_PLUGDIR}/rz_ghidra_sleigh")
++	set(metadata_names "")
++	set(sla_names "")
++
++	foreach(processor IN LISTS RZ_GHIDRA_PROCESSORS)
++		if(NOT processor MATCHES "^[A-Za-z0-9_+-]+$")
++			message(FATAL_ERROR "Invalid processor directory name: ${processor}")
++		endif()
++		set(processor_dir "ghidra/Ghidra/Processors/${processor}")
++		set(processor_languages_dir "${processor_dir}/data/languages")
++		if(NOT IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${processor_languages_dir}")
++			message(FATAL_ERROR "Requested processor language directory does not exist: ${processor_languages_dir}")
++		endif()
++
++		file(GLOB_RECURSE processor_slaspecs "${processor_languages_dir}/*.slaspec")
++		file(GLOB_RECURSE processor_cspecs "${processor_languages_dir}/*.cspec")
++		file(GLOB_RECURSE processor_ldefs "${processor_languages_dir}/*.ldefs")
++		file(GLOB_RECURSE processor_pspecs "${processor_languages_dir}/*.pspec")
++		if(NOT processor_slaspecs)
++			message(FATAL_ERROR "No .slaspec files found for processor: ${processor}")
++		endif()
++		list(APPEND CPEC_FILES ${processor_cspecs})
++		list(APPEND LDEFS_FILES ${processor_ldefs})
++		list(APPEND PSPEC_FILES ${processor_pspecs})
++
++		foreach(metadata_file ${processor_cspecs} ${processor_ldefs} ${processor_pspecs})
++			get_filename_component(metadata_name "${metadata_file}" NAME)
++			list(FIND metadata_names "${metadata_name}" metadata_index)
++			if(NOT metadata_index EQUAL -1)
++				message(FATAL_ERROR "Duplicate Sleigh metadata filename: ${metadata_name}")
++			endif()
++			list(APPEND metadata_names "${metadata_name}")
++		endforeach()
++
++		foreach(slaspec_file ${processor_slaspecs})
++			get_filename_component(sleigh_name "${slaspec_file}" NAME_WLE)
++			list(FIND sla_names "${sleigh_name}" sla_index)
++			if(NOT sla_index EQUAL -1)
++				message(FATAL_ERROR "Duplicate generated Sleigh filename: ${sleigh_name}.sla")
++			endif()
++			list(APPEND sla_names "${sleigh_name}")
++
++			get_filename_component(sleigh_dir "${slaspec_file}" DIRECTORY)
++			file(RELATIVE_PATH sleigh_rel_dir "${CMAKE_CURRENT_SOURCE_DIR}/${processor_languages_dir}" "${sleigh_dir}")
++			set(sla_output_dir "${SLEIGH_BASE}/Ghidra/Processors/${processor}/data/languages/${sleigh_rel_dir}")
++			set(sla_file "${sla_output_dir}/${sleigh_name}.sla")
++			add_custom_command(OUTPUT "${sla_file}"
++					COMMAND ${CMAKE_COMMAND} -E make_directory "${sla_output_dir}"
++					COMMAND sleighc "${slaspec_file}" "${sla_file}"
++					MAIN_DEPENDENCY "${slaspec_file}"
++					WORKING_DIRECTORY "${sleigh_dir}"
++					DEPENDS sleighc)
++			list(APPEND SLAFILES "${sla_file}")
++			install(FILES "${sla_file}" DESTINATION "${SLEIGH_INSTALL_DEST}/Ghidra/Processors/${processor}/data/languages/${sleigh_rel_dir}")
++		endforeach()
++
++		install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${processor_languages_dir}/"
++			DESTINATION "${SLEIGH_INSTALL_DEST}/Ghidra/Processors/${processor}/data/languages"
++			FILES_MATCHING PATTERN "*.ldefs" PATTERN "*.pspec" PATTERN "*.cspec")
++	endforeach()
++
++	add_custom_target(sla ALL DEPENDS ${SLAFILES})
++	if(IS_ABSOLUTE "${SLEIGH_INSTALL_DEST}")
++		set(SLEIGHHOME_DEFAULT "${SLEIGH_INSTALL_DEST}")
++	else()
++		set(SLEIGHHOME_DEFAULT "${CMAKE_INSTALL_PREFIX}/${SLEIGH_INSTALL_DEST}")
++	endif()
++else()
++	unset(SLEIGHHOME_DEFAULT)
++endif()
++set(SLEIGHHOME_DEFAULT "${SLEIGHHOME_DEFAULT}" PARENT_SCOPE)
++
+diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
+--- a/src/RizinScope.cpp
++++ b/src/RizinScope.cpp
+@@ -134,3 +134,13 @@ FunctionSymbol *RizinScope::registerFunction(RzAnalysisFunction *fcn) const
+ 	}
+ 
++	// Imported functions are external symbols. Do not model their PLT stubs as
++	// ordinary function bodies: doing so makes Ghidra decompile the indirect
++	// branch (for example AArch64 `br x17`) as a possible jump table.
++	// Rizin may normalize sym.* function types to SYM after global analysis,
++	// so retain the explicit import-name check as a fallback.
++	const bool isImported = fcn->type == RZ_ANALYSIS_FCN_TYPE_IMP ||
++		(fcn->name && !strncmp(fcn->name, "sym.imp.", sizeof("sym.imp.") - 1));
++	if (isImported)
++		return cache->addFunction(Address(arch->getDefaultCodeSpace(), fcn->addr), fcn_name);
++
+ 	auto functionElement = child(&doc, "function", {
+@@ -159,3 +159,3 @@
+ 
+-	ProtoModel *proto = fcn->cc ? arch->protoModelFromRizinCC(fcn->cc) : nullptr;
++	ProtoModel *proto = fcn->cc ? arch->protoModelFromRizinCC(fcn->cc) : arch->defaultfp;
+ 	if(!proto)
+@@ -255,7 +255,7 @@
+ 		if(type_it == var_types.end())
+ 			return true;
+ 		Datatype *type = type_it->second;
+-		bool typelock = true;
++		bool typelock = rz_analysis_var_is_arg(var);
+ 
+ 		auto addr = addrForVar(var, rz_analysis_var_is_arg(var) /* Already emitted this warning before */);
+ 		if(addr.isInvalid())
+

@@ -1,7 +1,11 @@
-name: Build Android APK
+name: Build bundled PORTER STUDIO APK
 
 on:
   push:
+    branches:
+      - "main"
+      - "feature/porting-orchestrator-foundation"
+  pull_request:
     branches: [ "main" ]
   workflow_dispatch:
 
@@ -9,27 +13,133 @@ permissions:
   contents: read
 
 jobs:
+  build-rizin:
+    name: Build pinned Rizin + Ghidra runtime
+    uses: ./.github/workflows/rz-ghidra-linux-arm64.yml
+
   build:
-    name: Build PORTER STUDIO
+    name: Bundle Debian + Rizin/Ghidra into PORTER STUDIO
+    needs: build-rizin
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Prepare stable development signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode app/porter-debug-signing.keystore.b64 > app/porter-debug.keystore
+          keytool -list -keystore app/porter-debug.keystore -storepass android -alias androiddebugkey
+
+      - name: Download latest Debian 13 ARM64 rootfs and verify checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/porter-bundled
+          INDEX_URL="https://images.linuxcontainers.org/images/debian/trixie/arm64/default/"
+          INDEX_HTML="$(mktemp)"
+          CHECKSUMS="$(mktemp)"
+          trap 'rm -f "$INDEX_HTML" "$CHECKSUMS"' EXIT
+
+          curl --fail --location --retry 3 "$INDEX_URL" -o "$INDEX_HTML"
+          LATEST_BUILD="$(grep -oE '[0-9]{8}_[0-9]{2}:[0-9]{2}/' "$INDEX_HTML" | sort -V | tail -n 1)"
+          if [ -z "$LATEST_BUILD" ]; then
+            echo "No Debian Trixie ARM64 default image was found in the image index."
+            exit 1
+          fi
+
+          BUILD_DIR="${LATEST_BUILD%/}"
+          BUILD_DIR_URL="${BUILD_DIR/:/%3A}"
+          BASE_URL="${INDEX_URL}${BUILD_DIR_URL}"
+          echo "Using Debian image: $BUILD_DIR"
+
+          curl --fail --location --retry 3 "${BASE_URL}/SHA256SUMS" -o "$CHECKSUMS"
+          ROOTFS_SHA256="$(awk '$2 == "rootfs.tar.xz" {print $1; exit}' "$CHECKSUMS")"
+          if ! [[ "$ROOTFS_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]; then
+            echo "Could not find a valid rootfs.tar.xz SHA-256 in Debian SHA256SUMS."
+            exit 1
+          fi
+
+          ROOTFS_PATH="app/src/main/assets/porter-bundled/debian-trixie-arm64-rootfs.tar.xz"
+          curl --fail --location --retry 3 --retry-all-errors "${BASE_URL}/rootfs.tar.xz" -o "$ROOTFS_PATH"
+          echo "$ROOTFS_SHA256  $ROOTFS_PATH" | sha256sum --check
+          test "$(stat -c%s "$ROOTFS_PATH")" -gt 10000000
+
+      - name: Download Rizin + Ghidra ARM64 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: rz-ghidra-linux-aarch64-rizin-0.9.1
+          path: ${{ runner.temp }}/porter-rizin-ghidra
+
+      - name: Package Rizin + Ghidra as a verified bundled asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "${{ runner.temp }}/porter-rizin-ghidra/BUILD-INFO.txt"
+          mkdir -p app/src/main/assets/porter-bundled
+          cd "${{ runner.temp }}/porter-rizin-ghidra" && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip" .
+          sha256sum "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip" | awk '{print $1}' > "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.sha256"
+          test -s "$GITHUB_WORKSPACE/app/src/main/assets/porter-bundled/rizin-ghidra-linux-arm64.zip"
+          du -h "$GITHUB_WORKSPACE"/app/src/main/assets/porter-bundled/*
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Locate Android SDK tools and accept licenses
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager was not found under $SDK_ROOT/cmdline-tools"
+            exit 1
+          fi
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          set +e
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          SDKMANAGER_STATUS=${PIPESTATUS[1]}
+          set -e
+          if [ "$SDKMANAGER_STATUS" -ne 0 ]; then exit "$SDKMANAGER_STATUS"; fi
+
+      - name: Install Android NDK and CMake
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Build PRoot ARM64 for Android/Bionic
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ANDROID_NDK_HOME="$SDK_ROOT/ndk/27.2.12479018" ANDROID_API_LEVEL=29 bash scripts/build-proot-android.sh
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+
+      - name: Build complete bundled debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+
+      - name: Verify bundled assets are inside APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -E 'assets/porter-bundled/(debian-trixie-arm64-rootfs.tar.xz|rizin-ghidra-linux-arm64.zip|rizin-ghidra-linux-arm64.sha256)'
+          ls -lh "$APK"
+
+      - name: Upload complete APK
         uses: actions/upload-artifact@v4
         with:
-          name: PORTER-STUDIO-debug-apk
+          name: PORTER-STUDIO-bundled-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

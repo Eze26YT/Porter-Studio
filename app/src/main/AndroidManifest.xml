@@ -1,7 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:allowBackup="false" android:label="PORTER STUDIO"
-        android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:exported="true">
+
+    <!-- Permission required to ask Termux to execute commands locally. -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Android 11+ package visibility for the installed Termux app. -->
+    <queries>
+        <package android:name="com.termux" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:label="PORTER STUDIO"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:supportsRtl="true">
+
+        <activity android:name=".DebianRootfsDownloadActivity" android:exported="false" />
+        <activity android:name=".DebianTerminalActivity" android:exported="false" />
+        <activity android:name=".RizinGhidraActivity" android:exported="false" />
+        <activity
+            android:name=".NativeRuntimeProbeActivity"
+            android:exported="false" />
+        <activity
+            android:name=".TermuxBridgeTestActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

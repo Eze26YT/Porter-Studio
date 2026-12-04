@@ -7,20 +7,37 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.graphics.Typeface
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.EditText
+import android.widget.Toast
+import android.widget.ProgressBar
+import android.app.AlertDialog
 import java.io.InputStream
 import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var report: TextView
+    private lateinit var progressPanel: LinearLayout
+    private lateinit var progressTitle: TextView
+    private lateinit var progressBar: ProgressBar
+    private lateinit var progressDetails: TextView
+    private lateinit var reverseEngineeringButton: Button
+    private var reverseEngineeringData: org.json.JSONObject? = null
     private lateinit var chooseButton: Button
     private lateinit var extractButton: Button
     private lateinit var compatibilityButton: Button
     private lateinit var elfButton: Button
     private lateinit var qemuButton: Button
+    private lateinit var portButton: Button
+    private var lastPortingInput: PortingInput? = null
+    private var lastAnalysisReport: String = ""
+    private var backendBaseUrl: String = ""
+    private var backendToken: String = ""
+    private var activeBackendJobId: String? = null
     private var archiveUri: Uri? = null
     private var archiveName: String = "archivo"
     private val accent = 0xFF55D6BE.toInt()
@@ -31,6 +48,27 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
+        prepareBundledRuntime()
+    }
+
+    private fun prepareBundledRuntime() {
+        report.text = "PREPARANDO PORTER STUDIO\n\nDebian 13, PRoot, Rizin y Ghidra vienen incluidos en esta compilación. La primera preparación puede tardar varios minutos. No cierres la aplicación."
+        Thread {
+            try {
+                val summary = BundledRuntimeBootstrap.install(this) { message ->
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) report.text = "PREPARANDO ENTORNO INTEGRADO\n\n$message"
+                    }
+                }
+                runOnUiThread { if (!isFinishing && !isDestroyed) report.text = summary }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        report.text = "NO SE PUDO PREPARAR EL ENTORNO INTEGRADO\n\n${error.message ?: error.javaClass.simpleName}\n\nNo se sobrescribieron instalaciones ni proyectos existentes. Liberá espacio y volvé a abrir Porter Studio para reintentar."
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun buildScreen() {
@@ -80,17 +118,88 @@ class MainActivity : Activity() {
         content.addView(extractButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         compatibilityButton = Button(this).apply { text = "MOTORES DE COMPATIBILIDAD"; setOnClickListener { openCompatibilityTools() } }
         content.addView(compatibilityButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        val toolsButton = Button(this).apply { text = "GESTOR DE HERRAMIENTAS"; setOnClickListener { ToolManagerDialog.show(this@MainActivity) } }
-        content.addView(toolsButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val backendButton = Button(this).apply { text = "MOTORES Y CAPACIDADES"; setOnClickListener { showEngineStatus() } }
+        content.addView(backendButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val linuxButton = Button(this).apply { text = "ENTORNO LINUX PRIVADO"; setOnClickListener { showLinuxEnvironmentStatus() } }
+        content.addView(linuxButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val debianTerminalButton = Button(this).apply {
+            text = "TERMINAL DEBIAN · PROOT"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, DebianTerminalActivity::class.java))
+            }
+        }
+        content.addView(debianTerminalButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        val rizinGhidraButton = Button(this).apply {
+            text = "INGENIERÍA INVERSA · RIZIN + GHIDRA"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, RizinGhidraActivity::class.java))
+            }
+        }
+        content.addView(rizinGhidraButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         elfButton = Button(this).apply { text = "INSPECTOR ELF / LINUX"; setOnClickListener { openElfPicker() } }
         content.addView(elfButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         qemuButton = Button(this).apply { text = "QEMU · PERFIL DE EMULACIÓN"; setOnClickListener { openQemuPicker() } }
         content.addView(qemuButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         content.addView(report, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        progressPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setBackgroundColor(panelColorValue)
+            visibility = View.GONE
+        }
+        progressTitle = TextView(this).apply {
+            text = "PROCESO DE PORTER STUDIO"
+            textSize = 16f
+            setTextColor(-1)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+        }
+        progressDetails = TextView(this).apply {
+            textSize = 13f
+            setTextColor(muted)
+            setPadding(0, dp(10), 0, 0)
+        }
+        progressPanel.addView(progressTitle)
+        progressPanel.addView(progressBar, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(12) })
+        progressPanel.addView(progressDetails)
+        content.addView(progressPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        reverseEngineeringButton = Button(this).apply {
+            text = "VER INFORME DE INGENIERÍA INVERSA"
+            visibility = View.GONE
+            setOnClickListener { showReverseEngineeringReport() }
+        }
+        content.addView(reverseEngineeringButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+        portButton = Button(this).apply {
+            text = "PORTEAR"
+            visibility = View.GONE
+            setOnClickListener { preparePortingRoute() }
+        }
+        content.addView(portButton, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(14) })
         content.addView(footer)
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun showLinuxEnvironmentStatus() {
+        val status = LinuxRootfsLayout.prepare(filesDir)
+        val marker = java.io.File(filesDir, "porter-linux/rootfs-installed.txt")
+        val osRelease = java.io.File(status.rootDirectory, "etc/os-release")
+        val installed = marker.isFile && osRelease.isFile
+        val details = if (installed) {
+            "Estado: DEBIAN ARM64 INSTALADO Y ESTRUCTURA PRESENTE.\n\n" + marker.readText()
+        } else {
+            "Estado: Debian todavía no está instalado. La carpeta privada está preparada; abre Porter Studio y deja que termine la preparación automática."
+        }
+        AlertDialog.Builder(this)
+            .setTitle("ENTORNO LINUX · ESTADO")
+            .setMessage(status.summary + "\n\nUbicación privada:\n" +
+                status.rootDirectory.absolutePath + "\n\n" + details)
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     private fun selectArchive() {
@@ -125,6 +234,15 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_FILE)
     }
 
+    private fun openRizinPackagePicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_RIZIN_PACKAGE)
+    }
+
     @Deprecated("Using the platform result callback for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -155,6 +273,37 @@ class MainActivity : Activity() {
                             else -> e.message ?: "Error desconocido durante la extracción."
                         }
                         runOnUiThread { report.text = "EXTRACCIÓN FALLIDA\\n\\n$message\\n\\nArchivo: $archiveName"; extractButton.isEnabled = true }
+                    }
+                }.start()
+            }
+        } else if (requestCode == REQUEST_RIZIN_PACKAGE && resultCode == RESULT_OK) {
+            data?.data?.let { uri ->
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+                val packageName = queryName(uri)
+                report.text = "IMPORTANDO RIZIN + GHIDRA…\\n\\nArchivo: $packageName\\nPrimero se verificará el SHA-256 oficial. Después se extraerá en una carpeta nueva dentro de Debian. No cierres Porter Studio."
+                Thread {
+                    try {
+                        val result = RizinGhidraPackageImporter.import(contentResolver, uri, filesDir)
+                        val message = buildString {
+                            appendLine("MOTOR RIZIN + GHIDRA IMPORTADO CORRECTAMENTE")
+                            appendLine()
+                            appendLine("SHA-256 oficial: VERIFICADO")
+                            appendLine("Archivos extraídos: ${result.extractedFiles}")
+                            appendLine("Datos extraídos: ${formatSize(result.extractedBytes)}")
+                            appendLine()
+                            appendLine("Instalado dentro de Debian:")
+                            appendLine(result.installedPath)
+                            appendLine()
+                            appendLine("ZIP original conservado:")
+                            appendLine(result.archivePath)
+                            appendLine()
+                            append("Siguiente paso: probar run-rizin.sh desde la terminal Debian.")
+                        }
+                        runOnUiThread { report.text = message }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            report.text = "IMPORTACIÓN NO COMPLETADA\\n\\n${error.javaClass.simpleName}: ${error.message ?: "Error desconocido"}\\n\\nNo se sobrescribió ninguna versión existente. El ZIP seleccionado permanece en Descargas y la copia privada se conserva para diagnóstico."
+                        }
                     }
                 }.start()
             }
@@ -199,7 +348,14 @@ class MainActivity : Activity() {
     }
 
     private fun analyze(uri: Uri) {
+        lastSelectedUriString = uri.toString()
+        reverseEngineeringData = null
+        reverseEngineeringButton.visibility = View.GONE
+        progressPanel.visibility = View.GONE
         chooseButton.isEnabled = false
+        portButton.visibility = View.GONE
+        lastPortingInput = null
+        lastAnalysisReport = ""
         report.text = "ANALIZANDO ARCHIVO…"
         try {
             val name = queryName(uri)
@@ -207,6 +363,15 @@ class MainActivity : Activity() {
             val bytes = contentResolver.openInputStream(uri)?.use { readHeader(it, 65536) }
                 ?: throw IllegalStateException("Android no permitió leer el archivo.")
             val result = FileAnalyzer.inspect(name, bytes)
+            lastPortingInput = PortingInput(
+                fileName = name,
+                detectedFormat = result.format,
+                architecture = result.architecture,
+                hasSourceCode = false
+            )
+            portButton.visibility = View.VISIBLE
+            portButton.isEnabled = true
+            portButton.text = "PORTEAR"
             val isoDetails = if (result.format.startsWith("Imagen de disco ISO")) {
                 try { "\n\n" + IsoInspector.inspect(uri, contentResolver) }
                 catch (isoError: Exception) { "\n\nISO INSPECTOR\nNo se pudo examinar el contenido: " + (isoError.message ?: "error de lectura") }
@@ -215,7 +380,7 @@ class MainActivity : Activity() {
                 try { "\n\n" + XexInspector.inspect(uri, contentResolver) }
                 catch (xexError: Exception) { "\n\nXEX INSPECTOR\nNo se pudo examinar la cabecera: " + (xexError.message ?: "error de lectura") }
             } else ""
-            report.text = buildString {
+            lastAnalysisReport = buildString {
                 appendLine("INFORME DE ANÁLISIS")
                 appendLine("━━━━━━━━━━━━━━━━━━━━")
                 appendLine("Archivo: " + name)
@@ -239,12 +404,364 @@ class MainActivity : Activity() {
                 append(isoDetails)
                 append(xexDetails)
             }
+            report.text = lastAnalysisReport
         } catch (e: Exception) {
+            lastPortingInput = null
+            portButton.visibility = View.GONE
             report.text = "NO SE PUDO ANALIZAR\n\n" + (e.message ?: "Error de lectura desconocido.") +
                 "\n\nProbá seleccionar el archivo desde el almacenamiento del dispositivo."
         } finally {
             chooseButton.isEnabled = true
         }
+    }
+
+
+    /**
+     * Builds the automatic route from the analyzed file. This is deliberately
+     * not presented as an executed port: the authenticated cloud runner and
+     * engine adapters are not connected yet.
+     */
+    private fun preparePortingRoute() {
+        val input = lastPortingInput ?: run {
+            report.text = "Primero seleccioná y analizá un archivo."
+            portButton.visibility = View.GONE
+            return
+        }
+        portButton.isEnabled = false
+        portButton.text = "PREPARANDO RUTA…"
+        try {
+            val plan = PortingOrchestrator.createPlan(input)
+            val job = PortingOrchestrator.newJob(plan)
+            report.text = lastAnalysisReport + "\\n\\n" + plan.asReport() + "\\n\\nTu proyecto está listo para enviarse al servicio de porteo."
+            if (backendBaseUrl.isNotBlank() && backendToken.isNotBlank()) {
+                submitRemoteJob(input, plan)
+            } else {
+                report.text = lastAnalysisReport + "\\n\\n" + plan.asReport() +
+                    "\\n\\nRUTA PREPARADA — SIN EJECUCIÓN" +
+                    "\\nEl análisis local y la planificación están disponibles." +
+                    "\\nLos motores de ejecución avanzada todavía no están integrados en esta instalación." +
+                    "\\nNo se envió tu archivo a ningún servidor ni se generó un APK."
+            }
+        } catch (e: Exception) {
+            report.text = "NO SE PUDO PREPARAR LA RUTA\n\n" + (e.message ?: "Error desconocido.")
+        } finally {
+            portButton.isEnabled = true
+            portButton.text = "PORTEAR"
+        }
+    }
+
+    private var lastSelectedUriString: String? = null
+
+
+    private fun showEngineStatus() {
+        AlertDialog.Builder(this)
+            .setTitle("Motores de Porter Studio")
+            .setMessage(
+                "DISPONIBLES EN EL TELÉFONO\\n" +
+                "• Identificación de formatos y arquitecturas\\n" +
+                "• Inspección básica de ELF, ISO y XEX\\n" +
+                "• Extracción de archivos compatible\\n" +
+                "• Preparación de rutas de porteo\\n\\n" +
+                "EN INTEGRACIÓN\\n" +
+                "• Ghidra y análisis avanzado\\n" +
+                "• Motores de compatibilidad y emulación\\n" +
+                "• Adaptación, compilación y validación de APK\\n\\n" +
+                "No necesitás introducir direcciones de servidor ni tokens. " +
+                "Porter Studio no afirmará que un archivo fue porteado hasta que exista una compilación real y validada."
+            )
+            .setPositiveButton("Entendido", null)
+            .show()
+    }
+
+    private fun submitRemoteJob(input: PortingInput, plan: PortingPlan) {
+        portButton.isEnabled = false
+        portButton.text = "ENVIANDO ARCHIVO…"
+        report.text = lastAnalysisReport + "\\n\\nPREPARANDO TU PROYECTO…\\nNo cierres Porter Studio."
+        showPortingProgress("Preparando el archivo", 0, "Verificando el archivo y organizando el análisis.")
+        Thread {
+            try {
+                val result = BackendPortClient.submitAndWait(
+                    baseUrl = backendBaseUrl, token = backendToken,
+                    uri = android.net.Uri.parse(lastSelectedUriString ?: ""),
+                    fileName = input.fileName, format = input.detectedFormat,
+                    architecture = input.architecture, routeName = plan.routeName,
+                    stepIds = plan.steps.map { it.id }.filter { it in BackendPortClient.allowedSteps },
+                    contentResolver = contentResolver,
+                    onStatus = { status -> runOnUiThread {
+                        report.text = lastAnalysisReport + "\\n\\n${friendlyProgress(status)}"
+                        updatePortingProgress(status)
+                    } }
+                )
+                activeBackendJobId = result.jobId
+                runOnUiThread {
+                    val finalPercent = if (result.state in setOf("COMPLETED", "NEEDS_INPUT")) 100 else 0
+                    updatePortingProgress("Estado: ${result.state}\\nProgreso confirmado: ${finalPercent}%\\n${result.message}")
+                    reverseEngineeringData = parseReverseEngineeringReport(result.report)
+                    reverseEngineeringButton.visibility = if (reverseEngineeringData != null) View.VISIBLE else View.GONE
+                    val reportSummary = result.report?.let { summarizeReverseEngineering(it) } ?: ""
+                    report.text = lastAnalysisReport + "\\n\\nPROCESO DE PORTER STUDIO\\n\\nID: ${result.jobId}\\nEstado: ${friendlyState(result.state)}\\n\\n${hideEngineInternals(result.message)}" +
+                        (reportSummary.takeIf { it.isNotBlank() }?.let { "\\n\\n${it}" } ?: "")
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    showPortingProgress("No se pudo completar", 0, "El servicio no pudo procesar el archivo. Podés volver a intentarlo.")
+                    report.text = lastAnalysisReport + "\n\nNO SE PUDO INICIAR EL PROCESO\n\n${e.message ?: e.javaClass.simpleName}\n\nPodés configurar el backend o volver a intentar PORTEAR."
+                }
+            } finally {
+                runOnUiThread { portButton.isEnabled = true; portButton.text = "PORTEAR" }
+            }
+        }.start()
+    }
+    private fun showPortingProgress(title: String, percent: Int, detail: String) {
+        progressPanel.visibility = View.VISIBLE
+        progressTitle.text = title
+        progressBar.isIndeterminate = percent == 0 && title !in setOf("Análisis completado", "Proceso finalizado", "No se pudo completar", "Proceso cancelado")
+        progressBar.progress = percent.coerceIn(0, 100)
+        progressDetails.text = detail
+    }
+
+    private fun updatePortingProgress(raw: String) {
+        val percentMatch = Regex("Progreso confirmado: ([0-9]{1,3})%").find(raw)
+        val percent = percentMatch?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100) ?: 0
+        val state = Regex("Estado: ([A-Z_]+)").find(raw)?.groupValues?.get(1)
+        val title = when {
+            state == "NEEDS_INPUT" -> "Análisis completado"
+            state == "COMPLETED" -> "Proceso finalizado"
+            state == "FAILED" -> "No se pudo completar"
+            state == "CANCELLED" -> "Proceso cancelado"
+            state == "BLOCKED" -> "Pendiente de requisitos"
+            raw.contains("Subiendo archivo", true) -> "Enviando archivo"
+            raw.contains("Verificando carga", true) -> "Validando archivo"
+            raw.contains("Creando autorización", true) -> "Preparando archivo"
+            state == "ANALYZING" || raw.contains("análisis", true) -> "Analizando archivo"
+            else -> "Procesando tu proyecto"
+        }
+        val detail = when {
+            state == "NEEDS_INPUT" -> "El análisis terminó. Todavía faltan las etapas de adaptación y compilación para generar un APK."
+            state == "COMPLETED" -> "El servicio confirmó que el trabajo terminó."
+            state == "FAILED" -> "El proceso falló. Los detalles se muestran abajo."
+            raw.contains("Subiendo archivo", true) -> "Enviando el archivo seleccionado de forma segura."
+            percent > 0 -> "Progreso confirmado por el servicio: $percent%"
+            else -> friendlyProgress(raw).take(240)
+        }
+        showPortingProgress(title, percent, detail)
+    }
+
+    private fun friendlyState(state: String): String = when (state) {
+        "QUEUED" -> "En cola"
+        "RUNNING", "ANALYZING" -> "En proceso"
+        "NEEDS_INPUT" -> "Necesita revisión"
+        "COMPLETED" -> "Finalizado"
+        "FAILED" -> "No se pudo completar"
+        "CANCELLED" -> "Cancelado"
+        "BLOCKED" -> "Pendiente de requisitos"
+        else -> state
+    }
+
+    private fun friendlyProgress(raw: String): String {
+        return raw
+            .replace("Ghidra Headless", "Motor de análisis")
+            .replace("Ghidra", "Motor de análisis")
+            .replace("Docker", "sistema aislado")
+            .replace("runner", "motor de procesamiento")
+            .lines()
+            .joinToString("\n") { line ->
+                val trimmed = line.trim()
+                val state = trimmed.substringAfter("Estado: ", "").trim()
+                if (state.isNotEmpty() && state != trimmed) line.replace(state, friendlyState(state)) else line
+            }
+    }
+
+    private fun hideEngineInternals(text: String): String {
+        val safeText = text
+            .replace("Ghidra Headless", "Motor de análisis")
+            .replace("Ghidra", "Motor de análisis")
+            .replace("Docker", "sistema aislado")
+            .replace("runner", "motor de procesamiento")
+        return try {
+            val root = org.json.JSONObject(safeText)
+            val reverse = root.optJSONObject("reverse_engineering") ?: return safeText
+            val program = reverse.optJSONObject("program") ?: org.json.JSONObject()
+            val summary = reverse.optJSONObject("summary") ?: org.json.JSONObject()
+            val functions = reverse.optJSONArray("functions")
+            val strings = reverse.optJSONArray("strings")
+            val blocks = reverse.optJSONArray("memory_blocks")
+            val symbols = reverse.optJSONArray("symbols")
+            buildString {
+                appendLine("ANÁLISIS DE INGENIERÍA INVERSA")
+                appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+                appendLine("Formato: " + program.optString("format", "No identificado"))
+                appendLine("Lenguaje/arquitectura: " + program.optString("language", "No disponible"))
+                appendLine("Compilador: " + program.optString("compiler", "No disponible"))
+                appendLine("Funciones detectadas: " + summary.optInt("function_count", 0))
+                appendLine("Bloques de memoria: " + summary.optInt("memory_block_count", 0))
+                appendLine()
+                appendLine("FUNCIONES")
+                val count = functions?.length() ?: 0
+                for (i in 0 until minOf(count, 30)) {
+                    val fn = functions?.optJSONObject(i) ?: continue
+                    appendLine("${fn.optString("entry")} · ${fn.optString("name")}")
+                    appendLine("  ${fn.optString("signature")}")
+                }
+                if (count > 30) appendLine("… y ${count - 30} funciones adicionales en el informe.")
+                appendLine()
+                appendLine("CADENAS DETECTADAS")
+                val stringCount = strings?.length() ?: 0
+                for (i in 0 until minOf(stringCount, 40)) {
+                    val item = strings?.optJSONObject(i) ?: continue
+                    appendLine("${item.optString("address")}: ${item.optString("value")}")
+                }
+                if (stringCount > 40) appendLine("… y ${stringCount - 40} cadenas adicionales.")
+                appendLine()
+                appendLine("BLOQUES DE MEMORIA")
+                val blockCount = blocks?.length() ?: 0
+                for (i in 0 until minOf(blockCount, 20)) {
+                    val block = blocks?.optJSONObject(i) ?: continue
+                    val flags = buildString {
+                        if (block.optBoolean("read")) append("R")
+                        if (block.optBoolean("write")) append("W")
+                        if (block.optBoolean("execute")) append("X")
+                    }
+                    appendLine("${block.optString("name")} · ${block.optString("start")}–${block.optString("end")} · ${block.optLong("size")} bytes · $flags")
+                }
+                appendLine()
+                appendLine("PSEUDOCÓDIGO DECOMPILADO (MUESTRA)")
+                var shown = 0
+                for (i in 0 until minOf(count, 10)) {
+                    val fn = functions?.optJSONObject(i) ?: continue
+                    val code = fn.optString("decompiled")
+                    if (code.isBlank()) continue
+                    appendLine("---- ${fn.optString("name")} ----")
+                    appendLine(code.take(1200))
+                    if (code.length > 1200) appendLine("[Fragmento recortado en la vista]")
+                    appendLine()
+                    shown++
+                }
+                if (shown == 0) appendLine("No se generó pseudocódigo en la muestra.")
+                appendLine("SÍMBOLOS")
+                val symbolCount = symbols?.length() ?: 0
+                for (i in 0 until minOf(symbolCount, 25)) {
+                    val item = symbols?.optJSONObject(i) ?: continue
+                    appendLine("${item.optString("address")} · ${item.optString("type")} · ${item.optString("name")}")
+                }
+                if (symbolCount > 25) appendLine("… y ${symbolCount - 25} símbolos adicionales.")
+                appendLine()
+                appendLine("Este informe es un análisis estático. No genera un APK ni garantiza que el binario sea portable.")
+            }
+        } catch (_: Exception) {
+            safeText
+        }
+    }
+
+
+    private fun parseReverseEngineeringReport(raw: String?): org.json.JSONObject? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            val outer = org.json.JSONObject(raw)
+            val reverse = outer.optJSONObject("reverse_engineering")
+            if (reverse == null || reverse.optJSONObject("summary") == null) null else reverse
+        } catch (_: Exception) { null }
+    }
+
+    private fun summarizeReverseEngineering(raw: String): String {
+        val data = parseReverseEngineeringReport(raw) ?: return ""
+        val program = data.optJSONObject("program") ?: org.json.JSONObject()
+        val summary = data.optJSONObject("summary") ?: org.json.JSONObject()
+        return buildString {
+            appendLine("RESUMEN DE INGENIERÍA INVERSA")
+            appendLine("Formato: " + program.optString("format", "No identificado"))
+            appendLine("Lenguaje: " + program.optString("language", "No identificado"))
+            appendLine("Compilador: " + program.optString("compiler", "No identificado"))
+            appendLine("Funciones: " + summary.optInt("function_count", 0))
+            appendLine("Bloques de memoria: " + summary.optInt("memory_block_count", 0))
+            appendLine()
+            appendLine("Informe detallado disponible en el botón de ingeniería inversa.")
+            appendLine("Análisis estático: no ejecuta el archivo ni crea un APK.")
+        }
+    }
+
+    private fun showReverseEngineeringReport() {
+        val data = reverseEngineeringData ?: return
+        val sections = arrayOf("Resumen", "Funciones / decompilado", "Cadenas", "Símbolos", "Memoria")
+        AlertDialog.Builder(this)
+            .setTitle("Informe de ingeniería inversa")
+            .setItems(sections) { _, which ->
+                val output = when (which) {
+                    0 -> {
+                        val p = data.optJSONObject("program") ?: org.json.JSONObject()
+                        val s = data.optJSONObject("summary") ?: org.json.JSONObject()
+                        buildString {
+                            appendLine("PROGRAMA")
+                            appendLine("Nombre: " + p.optString("name", "N/D"))
+                            appendLine("Formato: " + p.optString("format", "N/D"))
+                            appendLine("Lenguaje: " + p.optString("language", "N/D"))
+                            appendLine("Compilador: " + p.optString("compiler", "N/D"))
+                            appendLine()
+                            appendLine("Funciones totales: " + s.optInt("function_count", 0))
+                            appendLine("Bloques de memoria: " + s.optInt("memory_block_count", 0))
+                            appendLine("Funciones incluidas: " + (data.optJSONArray("functions")?.length() ?: 0))
+                            appendLine("Cadenas incluidas: " + (data.optJSONArray("strings")?.length() ?: 0))
+                            appendLine("Símbolos incluidos: " + (data.optJSONArray("symbols")?.length() ?: 0))
+                            appendLine()
+                            appendLine("LÍMITES: hasta 250 funciones, 250 cadenas, 500 símbolos y 10 funciones decompiladas.")
+                        }
+                    }
+                    1 -> formatReportArray(data.optJSONArray("functions")) { item ->
+                        buildString {
+                            appendLine(item.optString("name", "Función"))
+                            appendLine("Dirección: " + item.optString("entry", "N/D"))
+                            appendLine("Firma: " + item.optString("signature", "N/D"))
+                            appendLine("Direcciones en el cuerpo: " + item.optInt("body_address_count", 0))
+                            val code = item.optString("decompiled", "")
+                            if (code.isNotBlank()) { appendLine(); appendLine("CÓDIGO DECOMPILADO:"); appendLine(code) }
+                            else appendLine("Decompilado no disponible.")
+                        }
+                    }
+                    2 -> formatReportArray(data.optJSONArray("strings")) { item ->
+                        item.optString("address", "?") + "  •  " + item.optString("value", "")
+                    }
+                    3 -> formatReportArray(data.optJSONArray("symbols")) { item ->
+                        item.optString("address", "?") + "  •  " + item.optString("type", "") + "  •  " + item.optString("name", "")
+                    }
+                    else -> formatReportArray(data.optJSONArray("memory_blocks")) { item ->
+                        buildString {
+                            append(item.optString("name", "Bloque"))
+                            appendLine()
+                            append(item.optString("start", "?") + " – " + item.optString("end", "?"))
+                            appendLine()
+                            append("Bytes: " + item.optLong("size", 0))
+                            append("  R:" + item.optBoolean("read") + " W:" + item.optBoolean("write") + " X:" + item.optBoolean("execute"))
+                        }
+                    }
+                }
+                showReportSection(sections[which], output)
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun formatReportArray(array: org.json.JSONArray?, format: (org.json.JSONObject) -> String): String {
+        if (array == null || array.length() == 0) return "No hay datos en esta sección."
+        return buildString {
+            appendLine("Elementos: " + array.length())
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                appendLine("--------------------------------")
+                appendLine(format(item))
+                appendLine()
+            }
+        }
+    }
+
+    private fun showReportSection(title: String, text: String) {
+        val content = TextView(this).apply {
+            this.text = text
+            textSize = 13f
+            setTextIsSelectable(true)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val scroll = ScrollView(this).apply { addView(content) }
+        AlertDialog.Builder(this).setTitle(title).setView(scroll).setPositiveButton("Cerrar", null).show()
     }
 
     private fun queryName(uri: Uri): String {
@@ -281,7 +798,7 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    companion object { private const val REQUEST_FILE = 4102; private const val REQUEST_ARCHIVE = 4103; private const val REQUEST_OUTPUT = 4104; private const val REQUEST_ELF = 4105; private const val REQUEST_QEMU = 4106 }
+    companion object { private const val REQUEST_FILE = 4102; private const val REQUEST_ARCHIVE = 4103; private const val REQUEST_OUTPUT = 4104; private const val REQUEST_ELF = 4105; private const val REQUEST_QEMU = 4106; private const val REQUEST_RIZIN_PACKAGE = 4107 }
 }
 
 private data class AnalysisResult(
