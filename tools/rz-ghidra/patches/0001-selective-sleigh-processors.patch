@@ -118,3 +118,15 @@ diff --git a/ghidra/CMakeLists.txt b/ghidra/CMakeLists.txt
 +endif()
 +set(SLEIGHHOME_DEFAULT "${SLEIGHHOME_DEFAULT}" PARENT_SCOPE)
 +
+diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
+--- a/src/RizinScope.cpp
++++ b/src/RizinScope.cpp
+@@ -255,7 +255,7 @@
+ 		if(type_it == var_types.end())
+ 			return true;
+ 		Datatype *type = type_it->second;
+-		bool typelock = true;
++		bool typelock = rz_analysis_var_is_arg(var);
+ 
+ 		auto addr = addrForVar(var, rz_analysis_var_is_arg(var) /* Already emitted this warning before */);
+ 		if(addr.isInvalid())
