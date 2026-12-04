@@ -497,7 +497,7 @@ class RizinGhidraActivity : Activity() {
         }.start()
     }
 
-    private data class FunctionEntry(val offset: Long, val name: String, val size: Long)
+    private data class FunctionEntry(val offset: Long, val name: String, val size: Long, val isImported: Boolean)
 
     /**
      * Rizin can emit ANSI terminal controls (for example ESC[2K) before JSON.
@@ -571,14 +571,18 @@ class RizinGhidraActivity : Activity() {
                 val name = item.optString("name", "func_${offset.toString(16)}")
                     .ifBlank { "func_${offset.toString(16)}" }
                 val size = item.optLong("size", 0L)
-                functions.add(FunctionEntry(offset, name, size))
+                // Rizin names imported PLT stubs with the sym.imp.* convention.
+                // Keep this metadata so Ghidra is not asked to decompile a PLT trampoline.
+                val symbolType = item.optString("type", "")
+                val isImported = name.startsWith("sym.imp.") && (symbolType.isBlank() || symbolType == "sym")
+                functions.add(FunctionEntry(offset, name, size, isImported))
             }
         }
 
         functions.sortBy { it.offset }
         val entryIndex = functions.indexOfFirst { it.name == "entry0" }.let { if (it >= 0) it else 0 }
         val labels = functions.map { fn ->
-            "${fn.name}  ·  0x${fn.offset.toString(16).uppercase()}  ·  ${fn.size} B"
+            "${fn.name}${if (fn.isImported) "  ·  IMPORTADA/PLT" else ""}  ·  0x${fn.offset.toString(16).uppercase()}  ·  ${fn.size} B"
         }
         functionSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).also {
             it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -624,6 +628,27 @@ class RizinGhidraActivity : Activity() {
             functions.getOrNull(functionSpinner.selectedItemPosition).also { selectedFunction = it }
         if (action != EngineAction.ANALYZE && targetFunction == null) {
             output.text = "PRIMERO ANALIZA EL EJECUTABLE\n\nSelecciona una función detectada antes de desensamblarla o descompilarla."
+            return
+        }
+        if (action == EngineAction.DECOMPILE && targetFunction?.isImported == true) {
+            val imported = targetFunction
+            val explanation = buildString {
+                appendLine("SÍMBOLO IMPORTADO · ENTRADA PLT")
+                appendLine()
+                appendLine("${imported.name} no es una función con lógica propia dentro de este ejecutable.")
+                appendLine("Es una entrada PLT de ARM64 que carga la dirección de la función externa y transfiere el control mediante un salto indirecto (br x17).")
+                appendLine()
+                appendLine("Por eso Ghidra mostraba «Could not recover jumptable» al intentar tratar ese salto como una tabla de saltos. No es una función ausente ni demuestra que el ELF esté dañado.")
+                appendLine()
+                appendLine("Porter Studio omitió la descompilación de este stub para evitar ese aviso engañoso. Puedes usar DESENSAMBLAR para inspeccionar sus instrucciones, o elegir una función normal para descompilarla con Ghidra.")
+            }
+            results[EngineAction.DECOMPILE] = explanation
+            resultFunctionNames[EngineAction.DECOMPILE] = imported.name
+            resultFunctionAddresses[EngineAction.DECOMPILE] = imported.offset
+            updateResultSummary()
+            resultTabs[EngineAction.DECOMPILE]?.isEnabled = true
+            showResult(EngineAction.DECOMPILE)
+            setBusy(false)
             return
         }
         val targetAddress = targetFunction?.let { "0x${it.offset.toString(16)}" }
