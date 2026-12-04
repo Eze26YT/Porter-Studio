@@ -121,7 +121,7 @@ diff --git a/ghidra/CMakeLists.txt b/ghidra/CMakeLists.txt
 diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
 --- a/src/RizinScope.cpp
 +++ b/src/RizinScope.cpp
-@@ -134,3 +134,11 @@ FunctionSymbol *RizinScope::registerFunction(RzAnalysisFunction *fcn) const
+@@ -134,3 +134,13 @@ FunctionSymbol *RizinScope::registerFunction(RzAnalysisFunction *fcn) const
  	}
  
 +	// Imported functions are external symbols. Do not model their PLT stubs as
