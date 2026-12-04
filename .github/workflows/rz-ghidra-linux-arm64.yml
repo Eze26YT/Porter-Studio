@@ -231,6 +231,38 @@ jobs:
             -q -c 'pdg?' 2>&1 | tee "$RUNNER_TEMP/plugin-smoke-test.txt"
           grep -q 'pdg' "$RUNNER_TEMP/plugin-smoke-test.txt"
 
+      - name: Verify imported PLT calls decompile as external symbols
+        shell: bash
+        run: |
+          set -euo pipefail
+          TEST_DIR="$RUNNER_TEMP/porter-plt-regression"
+          TEST_ELF="$TEST_DIR/plt-import-aarch64"
+          mkdir -p "$TEST_DIR"
+          cc -O0 -fno-pie -no-pie \
+            tools/rz-ghidra/tests/plt-import-aarch64.c \
+            -o "$TEST_ELF"
+          file "$TEST_ELF"
+          readelf -d "$TEST_ELF" | grep -q 'NEEDED'
+          readelf -Ws "$TEST_ELF" | grep -q 'puts'
+
+          OUTPUT="$(
+            SLEIGHHOME="$STAGE_DIR/lib/rizin/plugins/rz_ghidra_sleigh" \
+            LD_LIBRARY_PATH="$STAGE_DIR/rizin/lib:$RIZIN_PREFIX/lib:$RIZIN_PREFIX/lib/aarch64-linux-gnu" \
+              "$RIZIN_PREFIX/bin/rizin" -NN \
+              -l "$STAGE_DIR/lib/rizin/plugins/core_ghidra.so" \
+              -q -A -c 's main; pdg' "$TEST_ELF" 2>&1
+          )"
+          printf '%s\\n' "$OUTPUT"
+          if grep -Eiq 'Could not recover jumptable|Treating indirect jump as call' <<<"$OUTPUT"; then
+            echo "Imported PLT call still reaches the indirect-branch decompilation path." >&2
+            exit 1
+          fi
+          if ! grep -Eq 'puts\\(' <<<"$OUTPUT"; then
+            echo "The imported puts symbol was not preserved in main pseudocode." >&2
+            exit 1
+          fi
+          echo "AArch64 imported PLT call regression test passed."
+
       - name: Upload Linux ARM64 build artifact
         uses: actions/upload-artifact@v4
         with:
