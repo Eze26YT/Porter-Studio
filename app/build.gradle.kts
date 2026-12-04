@@ -10,8 +10,8 @@ android {
         applicationId = "com.ezequiel.porterstudio"
         minSdk = 23
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.4.1"
+        versionCode = 15
+        versionName = "0.4.2"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake {
