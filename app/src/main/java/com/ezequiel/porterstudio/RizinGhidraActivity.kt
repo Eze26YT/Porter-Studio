@@ -627,10 +627,13 @@ class RizinGhidraActivity : Activity() {
             return
         }
         val targetAddress = targetFunction?.let { "0x${it.offset.toString(16)}" }
+        // Full-binary analysis belongs only to the inventory operation. For a
+        // selected function, analyze that function locally to avoid triggering
+        // unrelated jump-table/decompiler warnings elsewhere in the ELF.
         val rizinCommand = when (action) {
             EngineAction.ANALYZE -> "aflj"
-            EngineAction.DISASSEMBLE -> "s ${targetAddress}; pdf"
-            EngineAction.DECOMPILE -> "s ${targetAddress}; pdg"
+            EngineAction.DISASSEMBLE -> "s ${targetAddress}; af; pdf"
+            EngineAction.DECOMPILE -> "s ${targetAddress}; af; pdg"
         }
         try {
             val guestOutput = "/root/porter-studio-jobs/${jobDir.name}/functions.json"
@@ -638,11 +641,12 @@ class RizinGhidraActivity : Activity() {
             val variableCapture = if (action == EngineAction.DECOMPILE) {
                 val guestVariables = "/root/porter-studio-jobs/${jobDir.name}/function_vars.json"
                 val guestVariablesErrors = "/root/porter-studio-jobs/${jobDir.name}/function_vars.stderr"
-                "if ! '$engine/run-rizin.sh' -q -e scr.color=0 -A -c 's ${targetAddress}; afvlj' '$guestBinary' > '$guestVariables' 2> '$guestVariablesErrors'; then\n" +
+                "if ! '$engine/run-rizin.sh' -q -e scr.color=0 -c 's ${targetAddress}; af; afvlj' '$guestBinary' > '$guestVariables' 2> '$guestVariablesErrors'; then\n" +
                     "  echo 'PORTER_VARIABLE_CAPTURE_FAILED' > '$guestVariables'\nfi\n"
             } else ""
+            val analysisOption = if (action == EngineAction.ANALYZE) "-A " else ""
             val scriptText = "#!/bin/sh\nset -eu\n" + variableCapture +
-                "exec '$engine/run-rizin.sh' -q -e scr.color=0 -A -c '$rizinCommand' '$guestBinary'$outputRedirect\n"
+                "exec '$engine/run-rizin.sh' -q -e scr.color=0 ${analysisOption}-c '$rizinCommand' '$guestBinary'$outputRedirect\n"
             script.writeText(scriptText)
             check(script.setExecutable(true, false)) { "No se pudo marcar el script de análisis como ejecutable." }
         } catch (error: Exception) {
