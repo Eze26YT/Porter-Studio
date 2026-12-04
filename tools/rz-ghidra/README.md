@@ -91,12 +91,18 @@ cmake -S . -B build \
 - Running the workflow does not compile or install anything on the device.
 
 
-## Temporary stack-variable diagnostics (0.3.6)
+## Optional stack-variable diagnostics
 
-The ARM64 build applies `patches/0002-stack-variable-diagnostics.patch` after initializing the pinned Ghidra submodule. It adds temporary warning records to the decompiler output:
+The production ARM64 engine does **not** inject temporary `PORTER_DIAG_*`
+messages into Ghidra's decompiler output. Those messages were added during
+investigation and are not native Ghidra errors.
 
-- `PORTER_DIAG_IMPORT`: each Rizin variable imported into the Ghidra scope, including address, size, argument status, type-lock status, category, and datatype.
-- `PORTER_DIAG_UNMAP`: each stack range Ghidra attempts to mark as unmapped.
-- `PORTER_DIAG_OVERLAP`: each imported symbol overlapping that range, including flags, category, and whether the type is locked.
+The helper `tools/rz-ghidra/apply-diagnostics.py` remains available for
+future debugging, but is disabled by default. To explicitly enable it in a
+disposable source checkout, run:
 
-These records are diagnostic only; they do not change variable mapping decisions. They intentionally appear in the pseudocode warning output and should be removed after the cause is identified.
+```sh
+PORTER_ENABLE_STACK_DIAGNOSTICS=1 python3 tools/rz-ghidra/apply-diagnostics.py /path/to/rz-ghidra-source
+```
+
+Do not enable these diagnostics in release or bundled Android builds.
