@@ -130,3 +130,20 @@ diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
  
  		auto addr = addrForVar(var, rz_analysis_var_is_arg(var) /* Already emitted this warning before */);
  		if(addr.isInvalid())
+diff --git a/src/RizinScope.cpp b/src/RizinScope.cpp
+--- a/src/RizinScope.cpp
++++ b/src/RizinScope.cpp
+@@ -159,3 +159,3 @@
+ 
+-	ProtoModel *proto = fcn->cc ? arch->protoModelFromRizinCC(fcn->cc) : nullptr;
++	ProtoModel *proto = fcn->cc ? arch->protoModelFromRizinCC(fcn->cc) : arch->defaultfp;
+ 	if(!proto)
+@@ -255,7 +255,7 @@
+ 		if(type_it == var_types.end())
+ 			return true;
+ 		Datatype *type = type_it->second;
+-		bool typelock = true;
++		bool typelock = rz_analysis_var_is_arg(var);
+ 
+ 		auto addr = addrForVar(var, rz_analysis_var_is_arg(var) /* Already emitted this warning before */);
+ 		if(addr.isInvalid())
